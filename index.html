@@ -107,6 +107,57 @@
           display: none;
         }
       }
+      main::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(
+          #0008,
+          transparent 13%,
+          transparent 86%,
+          #0009
+        );
+      }
+      #clock {
+        color: #ffc78f;
+        border-left: 2px solid #ffb069;
+        padding-left: 9px;
+      }
+      header,
+      footer {
+        font-variant-numeric: tabular-nums;
+      }
+      button {
+        text-shadow: 0 1px 3px black;
+      }
+      button.active {
+        color: white;
+      }
+      button.active::before {
+        content: "";
+        display: inline-block;
+        width: 4px;
+        height: 4px;
+        background: #ffb16d;
+        border-radius: 50%;
+        vertical-align: middle;
+        margin-right: 7px;
+      }
+      #alt {
+        color: #bbc5cc;
+      }
+      @media (max-width: 600px) {
+        #clock {
+          display: none;
+        }
+        button {
+          letter-spacing: 0;
+        }
+        footer {
+          font-size: 9px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -120,14 +171,16 @@
         </nav>
       </header>
       <footer>
-        <span id="info"></span><button data-key="KeyC">C CAMERA</button
+        <span id="clock"></span><span id="info"></span
+        ><button data-key="KeyC">C CAMERA</button
         ><button data-key="KeyI">I IR</button
         ><button data-key="KeyH">H FLIGHT GUIDE</button>
       </footer>
       <aside hidden>
         WASD / ARROWS　 Translate<br />DRAG　 Look around<br />Q E　 Roll<br />SPACE
         / CTRL　 Rise / descend<br />R　 Reset flight<br />L　 Optical links<br />C　
-        Chase / nose<br />I　 Infrared<br />H　 Close guide
+        Chase / nose<br />I　 Infrared<br />U　 Toggle instruments<br />H　
+        Close guide
       </aside>
     </main>
     <div id="fade"></div>

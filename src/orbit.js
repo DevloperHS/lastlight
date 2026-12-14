@@ -1,3 +1,12 @@
+import { stainless, skinStage } from "./hull";
+import {
+  weld,
+  line as umbilical,
+  foil,
+  skin,
+  amber,
+  strut,
+} from "./fabrication";
 import {
   T,
   V,
@@ -20,63 +29,67 @@ import {
 } from "./kit";
 function satellite(p) {
   const o = group(p),
-    wings = [],
-    folds = [];
-  box(o, dark, 0, 0, 0, 5, 4, 2);
-  for (let i = -2; i <= 2; i++)
-    box(o, i % 2 ? gold : alloy, i * 0.94, 0, 1, 0.85, 3.65, 0.36);
-  for (let sign of [-1, 1]) {
-    for (let j = -3; j <= 3; j++) {
-      box(o, dark, 0, j * 0.47, 1.24, 4.8, 0.05, 0.14);
-      box(o, alloy, sign * 2.34, j * 0.47, 1.28, 0.29, 0.25, 0.24);
-    }
-    const w = group(o, sign * 2.5, 0, 0);
-    wings.push(w);
-    let end = w;
-    for (let i = 0; i < 4; i++) {
-      const leaf = group(end, sign * (i === 0 ? 1 : 7.8), 0, 0);
-      end = leaf;
-      folds.push(leaf);
-      box(leaf, cell, sign * 3.9, 0, 0.3, 7.63, 10, 0.155);
-      box(leaf, alloy, 0, 0, 0.33, 0.14, 10.2, 0.23);
-      box(leaf, alloy, sign * 3.9, 0, 0, 7.8, 0.28, 0.4);
-    }
-    const fin = group(o, 0, sign * 2, 0);
-    fin.rotation.y = 1.03;
-    for (let j = 0; j < 3; j++)
-      box(fin, radiator, 0, sign * (1.68 + j * 3.4), 0, 5, 3.32, 0.19);
-    wings.push(fin);
+    core = group(o),
+    leaves = [],
+    fins = [];
+  box(core, dark, 0, 0, 0, 4.4, 4.9, 1.66);
+  for (let i = -2; i <= 2; i++) {
+    box(core, i % 2 ? foil : skin, i * 0.84, 0, 1, 0.77, 4.65, 0.4);
+    for (let j = 0; j < 6; j++)
+      box(core, dark, i * 0.84, j * 0.69 - 1.74, 1.202, 0.61, 0.048, 0.05);
   }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++)
+      umbilical(
+        core,
+        i % 2 ? dark : amber,
+        0.056,
+        [s * 2.2, i * 0.25, 0],
+        [s * 1.8, -1.66, 1.32],
+        [s * 0.7, -1.95 + i * 0.11, 1.26],
+      );
+    let edge = group(o, s * 2.25, 0, 0);
+    for (let i = 0; i < 8; i++) {
+      const pivot = group(edge, i ? s * 4 : 0, 0, 0),
+        plate = group(pivot);
+      box(plate, cell, s * 2, 0, 0, 3.89, 6.78, 0.053);
+      for (const y of [-3.42, 3.42])
+        box(plate, alloy, s * 2, y, 0, 4, 0.055, 0.08);
+      box(plate, alloy, 0, 0, 0, 0.09, 6.88, 0.09);
+      for (const y of [-2.9, 0, 2.9]) tube(plate, gold, 0, y, 0, 0.085, 0.29);
+      weld(plate);
+      leaves.push({ pivot, i, s });
+      edge = pivot;
+    }
+    let foot = group(o, 0, s * 2.42, 0);
+    foot.rotation.y = 0.42;
+    for (let i = 0; i < 3; i++) {
+      const hinge = group(foot, 0, i ? s * 3.27 : 0, 0);
+      box(hinge, radiator, 0, s * 1.63, 0, 4, 3.21, 0.074);
+      for (let j = -2; j <= 2; j++)
+        box(hinge, alloy, j * 0.89, s * 1.63, 0.05, 0.044, 3.21, 0.04);
+      box(hinge, dark, 0, 0, 0, 4.13, 0.08, 0.124);
+      fins.push({ hinge, i, s });
+      foot = hinge;
+    }
+  }
+  weld(core);
   return (f) => {
-    folds.forEach(
-      (leaf, i) =>
-        (leaf.rotation.y = i % 4 ? (i % 2 ? 1 : -1) * (1 - f) * 2.9 : 0),
-    );
-    wings.forEach((w, i) => {
-      const sign = i < 2 ? 1 : -1;
-      if (i % 2) w.scale.y = Math.max(0.025, f);
-      else {
-        w.scale.x = Math.max(0.18, f);
-        w.rotation.y = sign * (1 - f) * 1.35;
-        w.scale.y = 0.42 + 0.58 * f;
-      }
-    });
+    for (const { pivot, i, s } of leaves)
+      pivot.rotation.y =
+        s * (1 - f) * (i === 0 ? -1.507 : i % 2 ? 3.014 : -3.014);
+    for (const { hinge, i, s } of fins)
+      hinge.rotation.x =
+        s *
+        (1 - T.MathUtils.smoothstep(f, 0.15, 0.92)) *
+        (i === 0 ? -1.48 : i % 2 ? 2.96 : -2.96);
   };
 }
 function stage(p) {
-  const o = group(p, -25, 0, -62);
-  o.rotation.set(-0.19, 0.52, -0.39);
-  const steel = mat(0xbcc1c7, 0.91, 0.18);
-  steel.map = pattern(512, 1024, (c) => {
-    for (let i = 0; i < 1024; i++) {
-      c.fillStyle = "hsl(215,6%," + (81 + rand() * 15) + "%)";
-      c.fillRect(0, i, 512, 1);
-    }
-    for (let i = 0; i < 1024; i += 46) {
-      c.fillStyle = "#474953";
-      c.fillRect(0, i, 512, 2);
-    }
-  });
+  const o = group(p, -24, 2, -66);
+  o.rotation.set(-0.24, 0.17, -0.34);
+  const steel = stainless();
+  skinStage(o, steel);
   tube(o, steel, 0, -9, 0, 4.5, 26);
   tube(o, steel, 0, 14, 0, 4.5, 3);
   const profile = [];
@@ -112,14 +125,6 @@ function stage(p) {
     door.rotation.y = s * 0.58;
     box(door, steel, 0, 0, 2.1, 0.17, 8.6, 4.2);
     for (let i = -3; i <= 3; i++) box(door, alloy, 0, i, 2.1, 0.32, 0.07, 4);
-    for (let [y, h, w] of [
-      [-16, 11, 4],
-      [17, 5, 2],
-    ]) {
-      const fin = box(o, steel, s * (3.8 + w * 0.35), y, -0.9, w, h, 0.8);
-      fin.rotation.z = s * 0.33;
-      box(o, dark, s * 4, y, -0.45, 0.65, h, 0.68);
-    }
   }
   for (let i = 0; i < 6; i++) {
     const x = Math.sin(i * 1.047) * 2.7,
@@ -132,38 +137,51 @@ function stage(p) {
     plume.depthWrite = false;
     tube(o, plume, x, -28, z, 0.87, 7, 0.08);
   }
-  const eject = group(o, 0, 6, 5);
-  const unfold = satellite(eject);
+  const shuttles = Array.from({ length: 3 }, () => {
+    const part = group(o);
+    return { part, open: satellite(part) };
+  });
   return (t) => {
-    const u = t % 20;
-    eject.position.set(u * 0.77, 6 - u * 0.39, 6 + u * 0.97);
-    eject.rotation.y = u * 0.044;
-    unfold(T.MathUtils.smoothstep(u, 4, 15));
-    o.position.y = Math.sin(t * 0.15) * 1.35;
+    for (let j = 0; j < 3; j++) {
+      const u = (t + 2 + j * 29) % 87,
+        { part, open } = shuttles[j];
+      part.visible = u < 54;
+      if (!part.visible) continue;
+      part.position.set(u * 2.44, 8.1 + u * 0.09, 7 + u * 0.57);
+      part.rotation.set(-0.11, u * 0.019, 0.11 + u * 0.007);
+      open(T.MathUtils.smootherstep(u, 5, 18));
+    }
+    o.position.y = Math.sin(t * 0.098) * 1.14;
+    o.rotation.z = -0.39 + 0.032 * Math.sin(t * 0.056);
   };
 }
 export function earth(scene) {
   const env = pattern(512, 256, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 256);
     [
-      "#191e29",
-      "#34425e",
-      "#8294a8",
-      "#fff8ed",
-      "#3b526d",
-      "#111521",
-      "#090911",
-      "#444452",
-    ].forEach((v, i) => g.addColorStop(i / 7, v));
+      "#020308",
+      "#040508",
+      "#030509",
+      "#121d2e",
+      "#daae83",
+      "#456589",
+      "#273852",
+      "#0a111d",
+    ].forEach((v, i) =>
+      g.addColorStop([0, 0.22, 0.42, 0.485, 0.51, 0.56, 0.76, 1][i], v),
+    );
     c.fillStyle = g;
     c.fillRect(0, 0, 512, 256);
-    c.fillStyle = "white";
-    c.fillRect(160, 0, 34, 256);
-    c.fillRect(392, 0, 12, 256);
+    const light = c.createRadialGradient(376, 123, 1, 376, 123, 56);
+    light.addColorStop(0, "#fff4cc");
+    light.addColorStop(0.08, "#ffcfa2");
+    light.addColorStop(1, "#ffaa7700");
+    c.fillStyle = light;
+    c.fillRect(0, 0, 512, 256);
   });
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
-  scene.environmentIntensity = 1.1;
+  scene.environmentIntensity = 1.7;
   const update = stage(scene);
   const positions = [],
     links = [];
@@ -172,9 +190,9 @@ export function earth(scene) {
 
     positions.push(
       V(
-        26 - 4500 * Math.sin(a) - 150000 * (1 - Math.cos(a)),
-        12 + 36500 * Math.sin(a) - 290000 * (1 - Math.cos(a)),
-        -195 - 102000 * Math.sin(a),
+        62 - 6000 * Math.sin(a) - 56000 * (1 - Math.cos(a)),
+        15 + 36300 * Math.sin(a) - 155000 * (1 - Math.cos(a)),
+        -228 - 123000 * Math.sin(a),
       ),
     );
   }
@@ -191,13 +209,13 @@ export function earth(scene) {
       positions.length,
       (o, i) => {
         o.position.copy(positions[i]);
-        o.rotation.set(-0.23, 1.24, 0.31 + i * 0.000873);
+        o.rotation.set(-0.23, -1.03, 0.22 + i * 0.000873);
       },
     );
     b.castShadow = false;
   }
-  const near = group(scene, 32, 2, -86);
-  near.rotation.set(-0.23, -0.18, 0.28);
+  const near = group(scene, 40, -9, -127);
+  near.rotation.set(-0.21, -0.56, 0.2);
   satellite(near)(1);
   links.push(near.position, ...positions.slice(0, 140));
   const line = put(
@@ -214,6 +232,7 @@ export function earth(scene) {
   );
   line.computeLineDistances();
   return (t, hud) => {
+    near.rotation.x = -0.21 + 0.043 * Math.sin(0.064 * t);
     update(t);
     line.visible = hud;
   };

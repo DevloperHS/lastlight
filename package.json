@@ -6,8 +6,8 @@
     "dev": "vite",
     "check": "node scripts/check.js",
     "build": "vite build",
-    "audio": "python scripts/audio.py",
-    "encode": "ffmpeg -r 60 -i media/flight.h264 -i media/inside.wav -c:v libx264 -preset veryfast -b:v 45M -minrate 45M -maxrate 45M -bufsize 90M -x264-params nal-hrd=cbr -pix_fmt yuv420p -c:a aac -movflags +faststart media/SunMind.mp4"
+    "audio": "python scripts/audio.py && node scripts/mix.js",
+    "encode": "ffmpeg -r 60 -i media/flight.h264 -i media/cabin.wav -c:v libx264 -preset veryfast -b:v 45M -minrate 45M -maxrate 45M -bufsize 90M -x264-params nal-hrd=cbr -pix_fmt yuv420p -c:a aac -movflags +faststart media/SunMind.mp4"
   },
   "keywords": [],
   "author": "",

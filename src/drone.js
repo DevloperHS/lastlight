@@ -1,40 +1,33 @@
-import {
-  T,
-  V,
-  group,
-  mesh,
-  box,
-  tube,
-  ivory,
-  dark,
-  gold,
-  alloy,
-  basic,
-  put,
-} from "./kit";
+import { T, V, put, pattern } from "./kit";
+import { ground } from "./regolith";
+import { inspectionCraft } from "./fabrication";
 export function drone() {
   const craft = new T.Group();
-  box(craft, dark, 0, 0, 0, 1.05, 0.57, 1.4);
-  box(craft, ivory, 0, 0.3, 0, 1, 0.12, 1.21);
-  for (let s of [-1, 1]) {
-    box(craft, alloy, s * 0.74, 0, 0, 0.62, 0.13, 0.25);
-    box(craft, gold, s * 0.51, 0, 0, 0.14, 0.46, 1.22);
-    box(craft, ivory, s, 0, 0, 0.32, 0.4, 1.06);
-    for (let j of [-1, 1])
-      tube(craft, dark, s, 0, j * 0.62, 0.11, 0.24, 0.18).rotation.x = 1.57;
-    box(craft, basic(0xa3f9ff), s * 0.37, 0.12, 0.71, 0.14, 0.04, 0.04);
-  }
-  tube(craft, alloy, 0, 0, 0.72, 0.28, 0.24, 0.21).rotation.x = 1.57;
-  tube(craft, dark, 0, 0, 0.853, 0.18, 0.05).rotation.x = 1.57;
+  inspectionCraft(craft);
+  const vapor = pattern(64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "#f6fdff");
+    g.addColorStop(0.32, "#adcde378");
+    g.addColorStop(1, "#8194a400");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+  });
+  const aim = new T.Quaternion(),
+    follow = new T.Quaternion();
+  let rollRate = 0,
+    clock = 0;
   const vel = V(),
     pos = V(),
     rotation = new T.Quaternion();
   const jets = Array.from({ length: 50 }, () => {
-    const m = basic(0xbad8ef);
-    m.transparent = true;
-    m.depthWrite = false;
-    const obj = mesh(craft, new T.IcosahedronGeometry(1), m);
-    obj.visible = obj.castShadow = false;
+    const m = new T.SpriteMaterial({
+      map: vapor,
+      depthWrite: false,
+      transparent: true,
+      blending: T.AdditiveBlending,
+    });
+    const obj = put(craft, new T.Sprite(m));
+    obj.visible = false;
     return { obj, life: 0, dir: V() };
   });
   let index = 0;
@@ -43,6 +36,13 @@ export function drone() {
     vel,
     pos,
     rotation,
+    aim,
+    reset() {
+      aim.copy(rotation);
+      follow.copy(rotation);
+      rollRate = 0;
+      for (const j of jets) j.life = 0;
+    },
     step(dt, keys, cam, nose, site) {
       const k = (...names) => Number(names.some((n) => keys.has(n)));
       const axis = V(
@@ -51,17 +51,24 @@ export function drone() {
         k("KeyS", "ArrowDown") - k("KeyW", "ArrowUp"),
       ).normalize();
       const roll = k("KeyQ") - k("KeyE");
-      rotation.multiply(
-        new T.Quaternion().setFromAxisAngle(V(0, 0, 1), roll * dt),
-      );
+      clock += dt;
+      rollRate = T.MathUtils.damp(rollRate, roll * 0.93, 6, dt);
+      aim
+        .multiply(
+          new T.Quaternion().setFromAxisAngle(V(0, 0, 1), rollRate * dt),
+        )
+        .normalize();
+      rotation.slerp(aim, 1 - Math.exp(-11 * dt));
+      follow.slerp(rotation, 1 - Math.exp(-9 * dt));
       const accel = axis
         .clone()
         .applyQuaternion(rotation)
         .multiplyScalar(site === 2 ? 80 : 5);
       pos.addScaledVector(vel, dt).addScaledVector(accel, 0.5 * dt * dt);
       vel.addScaledVector(accel, dt);
-      if (site === 1 && pos.y < 1.5) {
-        pos.y = 1.5;
+      const floor = site === 1 ? ground(pos.x, pos.z) + 1.24 : 0;
+      if (site === 1 && pos.y < floor) {
+        pos.y = floor;
         vel.y = Math.max(0, vel.y);
       }
       craft.position.copy(pos);
@@ -73,22 +80,34 @@ export function drone() {
           j.life = 0.34;
           j.dir.copy(axis).negate();
           j.dir.y -= s * roll;
-          j.obj.position.set(s, 0, 0).addScaledVector(j.dir, 0.59);
+          j.obj.position.set(s * 0.965, 0, 0).addScaledVector(j.dir, 0.77);
         }
       for (const j of jets) {
         j.obj.visible = (j.life -= dt) > 0;
         if (j.obj.visible) {
-          j.obj.position.addScaledVector(j.dir, dt * 4);
-          j.obj.scale.setScalar(0.06 + (0.34 - j.life) * 0.76);
-          j.obj.material.opacity = j.life * 0.34;
+          j.obj.position.addScaledVector(j.dir, dt * 6);
+          j.obj.scale.setScalar(0.13 + (0.34 - j.life) * 2.8);
+          j.obj.material.opacity = j.life ** 2 * 2.4;
         }
       }
       cam.position
         .copy(pos)
         .add(
-          (nose ? V(0, 0.1, -0.82) : V(0, 1.55, 5)).applyQuaternion(rotation),
+          (nose
+            ? V(0, 0.1, -0.82)
+            : V(
+                1.21 + 0.25 * Math.sin(clock * 0.22),
+                2.52 + 0.085 * Math.sin(clock * 0.39),
+                7.75,
+              )
+          ).applyQuaternion(nose ? rotation : follow),
         );
-      cam.quaternion.copy(rotation);
+      cam.quaternion.copy(nose ? rotation : follow);
+      if (!nose) {
+        cam.rotateY(0.079 + 0.012 * Math.sin(clock * 0.22));
+        cam.rotateX(-0.032 + Math.sin(clock * 0.39) * 0.002);
+        cam.rotateZ(0.018 * Math.sin(clock * 0.23) - 0.024 * rollRate);
+      }
       return axis.lengthSq() || Math.abs(roll);
     },
   };

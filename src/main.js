@@ -1,3 +1,4 @@
+import { direct } from "./director";
 import { T, V, radiator } from "./kit";
 import { sky } from "./sky";
 import { earth } from "./orbit";
@@ -25,7 +26,14 @@ const cam = new T.PerspectiveCamera(52, 1, 0.15, 260000),
 const scenes = [earth, moon, swarm].map((build, i) => {
   const scene = new T.Scene(),
     sun = new T.DirectionalLight(0xfff6e9, i === 2 ? 0.2 : 3.7);
-  sun.position.set(90, 52, 42);
+  sun.position.set(
+    ...[
+      [-105, 50, 52],
+      [89, 64, 57],
+      [0, 0, -105],
+    ][i],
+  );
+  if (i === 0) sun.color.set(0xffe1be);
   sun.castShadow = i !== 2;
   Object.assign(sun.shadow.camera, {
     left: -110,
@@ -36,11 +44,11 @@ const scenes = [earth, moon, swarm].map((build, i) => {
     far: 360,
   });
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.00025;
+  sun.shadow.bias = -0.00017;
   sun.shadow.normalBias = 0.045;
   scene.add(
     sun,
-    new T.HemisphereLight(0xdce8ff, 0x98a6bd, [0.49, 0.047, 0.05][i]),
+    new T.HemisphereLight(0xdce8ff, 0x98a6bd, [0.21, 0.095, 0.09][i]),
   );
   return { scene, update: build(scene) };
 });
@@ -60,7 +68,7 @@ const keys = new Set(),
   ];
 const views = [
   [
-    [0, 0, 0],
+    [0, 1, 0],
     [0, 0, -80],
   ],
   [
@@ -68,12 +76,12 @@ const views = [
     [-21, 7, -56],
   ],
   [
-    [-13, 16, 31],
-    [3, 6, -36],
+    [-9, 11, 24],
+    [1.5, 6.5, -36],
   ],
   [
-    [-107, 68, -10],
-    [-64, 0, -83],
+    [-71, 97, 30],
+    [-42, 0, -73],
   ],
   [
     [0, 0, 0],
@@ -93,6 +101,7 @@ function view(i, u = 0) {
   pilot.pos.copy(cam.position);
   pilot.rotation.copy(cam.quaternion);
   pilot.vel.setScalar(0);
+  pilot.reset();
   scenes[site].scene.add(pilot.craft);
   $("#alt").textContent = names[site];
   document
@@ -102,7 +111,10 @@ function view(i, u = 0) {
 function size(w = innerWidth, h = innerHeight) {
   renderer.setSize(w, h, false);
   cam.aspect = w / h;
-  cam.fov = cam.aspect < 1.5 ? 68 : 52;
+  cam.fov = Math.min(
+    94,
+    Math.max(52, (360 / Math.PI) * Math.atan(0.62 / cam.aspect)),
+  );
   cam.updateProjectionMatrix();
 }
 function render(dt, clean = false, mask = false) {
@@ -132,6 +144,7 @@ function action(key) {
     }, 190);
   }
   if (key === "KeyR") view(site * 2);
+  if (key === "KeyU") $("main").hidden = !$("main").hidden;
   if (key === "KeyC") nose = !nose;
   if (key === "KeyH") $("aside").hidden = !$("aside").hidden;
   if (key === "KeyL") link = !link;
@@ -161,7 +174,7 @@ canvas.onpointerdown = (e) => {
 canvas.onpointerup = () => (drag = false);
 canvas.onpointermove = (e) => {
   if (drag)
-    pilot.rotation.multiply(
+    pilot.aim.multiply(
       new T.Quaternion().setFromEuler(
         new T.Euler(-e.movementY * 0.003, -e.movementX * 0.003, 0, "YXZ"),
       ),
@@ -202,7 +215,7 @@ function tick(now) {
       frameCount = 0;
     }
   }
-  const dt = Math.max(0, Math.min(0.25, (now - prev) * 0.001));
+  const dt = Math.max(0, Math.min(0.1, (now - prev) * 0.001));
   prev = now;
   t += dt;
   const thrust = pilot.step(dt, keys, cam, nose, site);
@@ -213,6 +226,7 @@ function tick(now) {
       (site === 1 && pilot.pos.x > 12 && pilot.pos.y < 10),
   );
   render(dt);
+  $("#clock").textContent = new Date(t * 1000).toISOString().slice(11, 19);
   $("#info").textContent =
     (ir ? "IR · 325 K" : nose ? "NOSE" : "CHASE") +
     "   /   " +
@@ -221,13 +235,14 @@ function tick(now) {
     (thrust ? "   RCS" : "");
   schedule();
 }
-$("main").hidden = !!round || movie || params.get("hud") === "0";
+$("main").hidden =
+  !!round || movie || params.has("reel") || params.get("hud") === "0";
 if (round) {
   size(1280, 720);
   await backdrop.ready;
   for (let i = 0; i < 6; i++) {
     view(i);
-    t = [2.4, 5, 0.22, 1.12, 0, 8][i];
+    t = [1.1, 5, 0.085, 1.12, 0, 7.1][i];
     render(0, true);
     const body = await new Promise((r) => canvas.toBlob(r));
     await fetch(
@@ -247,18 +262,28 @@ if (round) {
     }
   }
   location.replace("/board?round=" + round);
+} else if (params.has("reel")) {
+  size(1920, 1080);
+  let start;
+  function play(now) {
+    start ??= now;
+    const seconds =
+      ((now - start) * 0.001 + Number(params.get("at") || 0)) % 60;
+    t = seconds % 20;
+    site = Math.floor(seconds / 20);
+    direct(cam, seconds);
+    render(0, true);
+    requestAnimationFrame(play);
+  }
+  requestAnimationFrame(play);
 } else if (movie) {
   size(3840, 2160);
   const { record } = await import("./record");
   await record(canvas, (seconds) => {
     const s = Math.floor(seconds / 20);
     t = seconds % 20;
-    view(
-      s * 2,
-      s === 0
-        ? 0.66 * Math.sin((t * Math.PI) / 20)
-        : 0.5 - 0.5 * Math.cos((t * Math.PI) / 20),
-    );
+    site = s;
+    direct(cam, seconds);
     render(0, true);
   });
 } else {

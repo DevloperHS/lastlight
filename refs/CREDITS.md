@@ -55,3 +55,5 @@
 - [refs/US_Navy_101218-N-0000X-0.jpg](https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/US_Navy_101218-N-0000X-002_An_F-A-18E_Super_Hornet_is_launched_during_a_test_of_the_Electromagnetic_Aircraft_Launch_System_%28EMALS%29_at_Naval_Air_Sys.jpg/250px-US_Navy_101218-N-0000X-002_An_F-A-18E_Super_Hornet_is_launched_during_a_test_of_the_Electromagnetic_Aircraft_Launch_System_%28EMALS%29_at_Naval_Air_Sys.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail)
 - [refs/GrandPrix.jpg](https://www.nasa.gov/wp-content/uploads/2022/04/apollo_16_landing_30_eva1_lrv_grand_prix_still_from_movie_apr_21_1972_s72-37002.jpg)
 - [Deep Star Maps EXR, NASA/GSFC SVS, ESA/Gaia/DPAC](https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_4k.exr)
+- [public/cloud8.jpg](https://www.solarsystemscope.com/textures/download/8k_earth_clouds.jpg) and [public/night8.jpg](https://www.solarsystemscope.com/textures/download/8k_earth_nightmap.jpg) · Solar System Scope, CC BY 4.0
+- [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) · Poly Haven, CC0. public/diff.jpg, public/nor_gl.jpg, public/rough.jpg

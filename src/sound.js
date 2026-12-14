@@ -3,14 +3,10 @@ export function cockpit() {
     hum,
     next = 0,
     burst,
-    radio = 5,
+    radio = 4.7,
     shadow = false,
-    voice = 0;
-  const lines = [
-    "Survey one. Telemetry locked.",
-    "Guidance green. Continue the pass.",
-    "Copy, survey. Maintain separation.",
-  ];
+    lastSite = 0;
+  const calls = [0, 1, 2].map((n) => new Audio("/call" + n + ".ogg"));
   function start() {
     if (ctx) return;
     ctx = new AudioContext();
@@ -62,13 +58,25 @@ export function cockpit() {
       ping(215, 0.48, 0.047);
       ping(146, 0.33, 0.037);
     }
-    if (t > radio && "speechSynthesis" in window) {
-      radio = t + 26;
-      const msg = new SpeechSynthesisUtterance(lines[voice++ % 3]);
-      msg.lang = "en-US";
-      msg.volume = 0.29;
-      msg.rate = 1.08;
-      speechSynthesis.speak(msg);
+    if (site !== lastSite) {
+      calls[lastSite].pause();
+      lastSite = site;
+      radio = t + 2.2;
+    }
+    hum.frequency.setTargetAtTime(
+      56 + Math.sin(t * 0.49) * 0.42 + thrust * 2.7,
+      t,
+      0.25,
+    );
+    if (t > radio) {
+      radio = t + 56;
+      const call = calls[site];
+      call.currentTime = 0;
+      call.volume = 0.63;
+      ping(1350, 0.055, 0.036);
+      call.play().catch(() => {
+        radio = t + 8;
+      });
     }
   };
 }
