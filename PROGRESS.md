@@ -46,3 +46,17 @@ Added moving and static contact volumes across three sites, swept drone contacts
 ## Round 11 — Last Light
 
 The default flight is now a four-leg recovery mission with optional guidance, impact damage, thermal failure and retries. Three specialists handled surface shading, coronal structure and finite solar projection. Captured the six reference views in Codex. The solar edge ratio was 0.323 and neither solar control showed star leakage. Completed the full revised mission including two timed infrared pulses, transmission and restart in Codex. The guided run took 52 seconds. All 23 checks and the production build passed with the existing bundle-size advisory. The earlier movie remains as a separate showcase.
+
+## Rounds 12 and 13 — Collector 07
+
+Added the launch, separation, fault report, component recovery, route reveals, infrared catch timing, final berth and Earth grid restoration. Revised solar granulation and prominences, Earth atmosphere and city lighting, lunar surface geometry, captions, voice and flight sound. Reviewed two playthroughs and corrected interaction labels, launch exhaust and the docking camera. The initial interplanetary transitions were scripted. The next round replaced those transfers.
+
+## Round 14 — Continuous routes
+
+All three bodies now share a coordinate frame. Steering, coasting, braking and midflight diversions work between ports. The flight chart changes guidance targets. Added folded payload hardware, three optional survey rewards, terrain curvature, sustained extractor streams and a visible Earth downlink. Verified the full round trip twice in the Codex browser with guided flight and manual interventions. One run recorded 79 seconds of active flight and 1,500 XP, excluding maps and cutscenes. Verified a manual camera survey and reversed course during a separate free flight. Corrected a dithered lunar seam and reduced distant terrain work.
+
+The 962 × 603 browser reported Radeon 780M, 749 ms to launch readiness on a warm navigation, 169 ms for the first draw after input and generally 30 FPS with dips at startup and on approach. Windows now has a high-performance preference for the current Codex executable. The existing process still used the Radeon. No RTX performance or fan noise result is claimed. The 19 automated tests include all directed port pairs at three frame rates with and without overdrive. The image checks measured a 0.328 solar edge ratio with zero changed pixels against the solar star controls.
+
+## Round 15 — Terrain and controls
+
+Reviewed the blended terrain in free flight, confirmed the lunar cooling reward with manual aiming and turned around during an Earth departure. Updated the bearing indicator, capped manual thrust near cruise speed, and split the renderer and Three.js core into cacheable build chunks. Repeated the six captures, both controls and all checks. The production build completed without warnings.

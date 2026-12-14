@@ -1,3 +1,25 @@
+import { payload } from "./payload.js";
+import {
+  origins,
+  centers,
+  nearest,
+  rebase,
+  power,
+  contactBodies,
+} from "./universe";
+const drift = {
+  advance(p, v, q, a, dt) {
+    v.addScaledVector(a, dt * 0.5);
+    p.addScaledVector(v, dt);
+    v.addScaledVector(a, dt * 0.5);
+  },
+  camera(p, eye) {
+    return p.distanceTo(eye);
+  },
+};
+import { budget } from "./budget";
+import { launch } from "./launch";
+import { toggleVoice } from "./voice";
 import { expedition } from "./expedition";
 import { contacts } from "./contacts";
 import { ground } from "./regolith";
@@ -28,13 +50,26 @@ const canvas = renderer.domElement;
 document.body.prepend(canvas);
 const cam = new T.PerspectiveCamera(52, 1, 0.15, 260000),
   pilot = drone();
-const surfacesReady = new Promise((resolve) => {
-  T.DefaultLoadingManager.onLoad = resolve;
-});
-const skyLoading = sky();
+const offline = !!round || movie || params.has("reel") || params.has("study");
+const bench = params.has("benchmark");
+const pacing = budget(renderer.getContext(), () => size(), bench);
+const seamless =
+  !!round ||
+  (!offline && !bench && !params.has("contact") && !params.has("hud"));
+const fit = seamless && !round ? payload(pilot.craft) : null;
+const skyLoading = sky(offline);
+const waiting = new Set();
+function terrainMaps() {
+  if (waiting.size) return;
+  for (const name of ["diff-lite", "nor_gl-lite"]) {
+    const image = new Image();
+    image.src = "/" + name + ".jpg";
+    waiting.add(image.decode().catch(() => {}));
+  }
+}
 const scenes = [earth, moon, swarm].map((build, i) => {
   const scene = new T.Scene(),
-    sun = new T.DirectionalLight(0xfff6e9, i === 2 ? 0.2 : 3.7);
+    sun = new T.DirectionalLight(0xfff6e9, i === 2 ? 0.55 : 3.7);
   sun.position.set(
     ...[
       [-105, 50, 52],
@@ -59,14 +94,26 @@ const scenes = [earth, moon, swarm].map((build, i) => {
     near: 0.1,
     far: 360,
   });
-  sun.shadow.mapSize.set(3072, 3072);
+  const res = offline ? 3072 : 2048;
+  sun.shadow.mapSize.set(res, res);
   sun.shadow.bias = -0.000095;
   sun.shadow.normalBias = 0.012;
   scene.add(
     sun,
     new T.HemisphereLight(0xdce8ff, 0x98a6bd, [0.135, 0.046, 0.09][i]),
   );
-  return { scene, sun, update: build(scene) };
+  scene.userData.colliders = [];
+  const item = {
+    scene,
+    sun,
+    load() {
+      if (!item.update) {
+        item.update = build(scene);
+        if (i !== 2) reflectionProbe(renderer, backdrop, scene, i);
+      }
+    },
+  };
+  return item;
 });
 // Millimetre-scale self-shadowing on the moving instrument package.
 const vehicle = new T.Scene(),
@@ -86,10 +133,16 @@ Object.assign(localKey.shadow.camera, {
 localKey.shadow.normalBias = 0.0018;
 localKey.shadow.bias = -0.000045;
 const backdrop = await skyLoading;
-await surfacesReady;
-const lens = optics(renderer, movie);
-for (const site of [0, 1])
-  reflectionProbe(renderer, backdrop, scenes[site].scene, site);
+
+if (seamless) backdrop.space(...centers);
+const lens = optics(renderer, movie, !offline);
+if (offline) {
+  const ready = new Promise(
+    (resolve) => (T.DefaultLoadingManager.onLoad = resolve),
+  );
+  scenes.forEach((s) => s.load());
+  await ready;
+}
 let notice = 0;
 let site = 0,
   t = 0,
@@ -146,7 +199,11 @@ function view(i, u = 0) {
     .forEach((el, j) => el.classList.toggle("active", j === site));
 }
 function size(w = innerWidth, h = innerHeight) {
-  renderer.setSize(w, h, false);
+  const scale =
+    offline || bench
+      ? 1
+      : Math.min(1, Math.sqrt(1370000 / (w * h))) * pacing.scale;
+  renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
   cam.aspect = w / h;
   cam.fov = Math.min(
     94,
@@ -155,6 +212,7 @@ function size(w = innerWidth, h = innerHeight) {
   cam.updateProjectionMatrix();
 }
 function render(dt, clean = false, mask = false) {
+  scenes[site].load();
   const { scene, update } = scenes[site];
   if (clean || params.has("study")) update(t, link && !clean);
   if (clean) pilot.craft.visible = false;
@@ -172,14 +230,43 @@ function render(dt, clean = false, mask = false) {
     (site === 1 && front.y < 0.42);
   lens.begin();
   renderer.clear();
+  if (seamless) cam.position.add(origins[site]);
   backdrop(renderer, cam, site, t, ir, bright || mask, dt);
+  if (seamless) cam.position.sub(origins[site]);
   renderer.clearDepth();
-  renderer.render(scene, cam);
-  if (pilot.craft.visible) {
+  if (!seamless) renderer.render(scene, cam);
+  else {
+    const world = cam.position.clone().add(origins[site]);
+    for (let j = 0; j < 3; j++) {
+      const distance = world.distanceTo(origins[j]);
+      if (distance > [2700, 5500, 11900][j] && !(j === 2 && mission.online))
+        continue;
+      if (j === 1 && world.y < centers[1].y + 410) continue;
+      const item = scenes[j];
+      item.load();
+      if (j === 1) {
+        const coarse = distance > 760;
+        if (item.coarse !== coarse) {
+          for (const tile of item.scene.userData.lunarTiles ?? [])
+            tile.sector.setIndex(coarse ? tile.simple : tile.fine);
+          item.sun.shadow.autoUpdate = !coarse;
+          item.coarse = coarse;
+        }
+      }
+      if (j !== site) item.update(t, false);
+      cam.position.copy(world).sub(origins[j]);
+      renderer.render(item.scene, cam);
+    }
+    cam.position.copy(world).sub(origins[site]);
+    cam.updateMatrixWorld();
+  }
+  if (pilot.craft.visible || (pilot.carrying && !clean)) {
     const { sun } = scenes[site];
-    vehicle.environment = scene.environment;
-    vehicle.environmentIntensity = scene.environmentIntensity;
-    bounce.intensity = site === 0 ? 0.17 : 0.082;
+    vehicle.environment = seamless
+      ? (scenes[0].scene.environment ?? scene.environment)
+      : scene.environment;
+    vehicle.environmentIntensity = seamless ? 0.26 : scene.environmentIntensity;
+    bounce.intensity = seamless ? 0.31 : site === 0 ? 0.17 : 0.082;
     localKey.color.copy(sun.color);
     localKey.intensity = sun.intensity;
     localKey.target.position.copy(pilot.pos);
@@ -188,6 +275,19 @@ function render(dt, clean = false, mask = false) {
       .sub(sun.target.position)
       .setLength(6)
       .add(pilot.pos);
+    if (seamless) {
+      const eye = pilot.pos.clone().add(origins[site]);
+      const keyDir = centers[2].clone().sub(eye).normalize();
+      const local = T.MathUtils.smoothstep(pilot.pos.length(), 80, 800);
+      localKey.position
+        .sub(pilot.pos)
+        .normalize()
+        .lerp(keyDir, site === 2 ? 1 : local)
+        .setLength(6)
+        .add(pilot.pos);
+      localKey.intensity = 3.7;
+      bounce.intensity = 0.21 + 0.14 * local;
+    }
     renderer.render(vehicle, cam);
   }
   lens.end(cam, site);
@@ -204,6 +304,9 @@ function approachFlight(name) {
   if (Array.isArray(approach)) {
     const [id, from, to, speed] = approach;
     t = 0;
+    nose = false;
+    link = false;
+    size();
     view(id * 2);
     cam.position.set(...from);
     cam.lookAt(V(...to));
@@ -224,6 +327,9 @@ const mission = expedition(
       radiator.emissive.set(0);
     }
     t = 0;
+    nose = false;
+    link = false;
+    if (!offline) size();
     view(id * 2);
     $("#fade").style.opacity = 1;
     requestAnimationFrame(() =>
@@ -231,24 +337,39 @@ const mission = expedition(
     );
   },
   () => ir,
+  {
+    attach: (module) => vehicle.add(module),
+    nose: () => nose,
+    origin: () => origins[site],
+    site: () => site,
+    restore(id) {
+      site = id;
+      size();
+      nose = false;
+      scenes[id].world?.reset();
+    },
+    preload: terrainMaps,
+    power: (v) => backdrop.power?.(v),
+    quiet: () => audio(site, 0, false, null, true, null),
+    visibleLight: () => {
+      ir = false;
+      radiator.emissive.set(0);
+    },
+  },
 );
 function action(key) {
+  if (key === "KeyV") {
+    toggleVoice();
+    return;
+  }
   if (mission.action(key)) return;
   if (mission.paused && key !== "KeyH") return;
   if (mission.active && key === "KeyU") return;
-  if (key === "KeyT") approachFlight(["stage", "rover", "transit"][site]);
+  if (!seamless && key === "KeyT")
+    approachFlight(["stage", "rover", "transit"][site]);
 
-  if (/^Digit[1-3]$/.test(key)) {
-    $("#fade").style.opacity = 1;
-    setTimeout(() => {
-      if (mission.active) return;
-      view((Number(key.at(-1)) - 1) * 2);
-      t = 0;
-      $("#fade").style.opacity = 0;
-    }, 190);
-  }
   if (key === "KeyG" && site === 1) pilot.assist = !pilot.assist;
-  if (key === "KeyR") {
+  if (!seamless && key === "KeyR") {
     pilot.assist = true;
     view(site * 2);
   }
@@ -281,104 +402,157 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointerup = () => (drag = false);
 canvas.onpointermove = (e) => {
-  if (drag && !mission.paused)
+  if (drag) mission.cancel?.();
+  if (drag && !mission.paused && !mission.cinematic)
     pilot.aim.multiply(
       new T.Quaternion().setFromEuler(
         new T.Euler(-e.movementY * 0.003, -e.movementX * 0.003, 0, "YXZ"),
       ),
     );
 };
-const bench = params.has("benchmark");
-let frameCount = 0,
-  epoch = 0;
-const gl = renderer.getContext();
-const ext = gl.getExtension("WEBGL_debug_renderer_info");
-const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "WebGL2";
-// A docked webview can deliver animation callbacks very sparsely.
-// Race the display callback with a paced fallback while the tab is visible.
+let pad, playStart;
+let due = 0,
+  first = true;
 function schedule() {
-  const start = performance.now();
-  let timer;
-  const id = requestAnimationFrame(() => {
-    clearTimeout(timer);
-    tick(performance.now());
-  });
-  if (!document.hidden)
-    timer = setTimeout(
-      () => {
-        cancelAnimationFrame(id);
-        tick(performance.now());
-      },
-      Math.max(5, 15 - (start - prev)),
-    );
-}
-function tick(now) {
-  if (bench) {
-    frameCount++;
-    if (now - epoch > 3000) {
-      $("#alt").textContent =
-        Math.round((frameCount * 10000) / (now - epoch)) / 10 + " FPS · 1080p";
-      $("#alt").title = gpu;
-      epoch = now;
-      frameCount = 0;
+  requestAnimationFrame((now) => {
+    if (document.hidden || now < due - 1) {
+      schedule();
+      return;
     }
-  }
+    const gap = 1000 / pacing.fps;
+    due = Math.max(due + gap, now + gap * 0.55);
+    tick(now);
+  });
+}
+document.addEventListener("visibilitychange", () => {
+  prev = performance.now();
+  due = 0;
+  keys.clear();
+  if (document.hidden) audio(site, 0, false, null, true, null);
+});
+function tick(now) {
   const dt = Math.max(0, Math.min(0.1, (now - prev) * 0.001));
   prev = now;
   if (mission.paused) {
     schedule();
     return;
   }
-  t += dt;
-  const active = scenes[site];
-  active.update(t, link);
-  active.world ??= contacts(active.scene, site === 1 ? ground : null);
-  const thrust = pilot.step(
-    dt,
-    keys,
-    cam,
-    nose,
-    site,
-    active.world,
-    mission.steer(keys),
-  );
-  mission.tick(dt, cam);
-  if (
-    !mission.active &&
-    site === 2 &&
-    pilot.pos.distanceTo(V(0, 0, -3000)) < 963
-  ) {
-    view(4);
-    notice = 3;
-    $("#impact").textContent = "THERMAL LIMIT  /  DRONE RESET";
+  playStart ??= performance.now();
+  const measuring = pacing.begin(now);
+  try {
+    if (mission.cinematic) {
+      const shot = mission.direct(dt, cam);
+      if (shot) {
+        if (shot.launch) {
+          pad ??= launch();
+          lens.begin();
+          renderer.clear();
+          pad(renderer, cam, shot.time);
+          lens.end(cam, 0);
+        } else {
+          t = shot.time;
+          render(dt, true);
+        }
+      }
+      return;
+    }
+    t += dt;
+    if (seamless) {
+      const world = pilot.pos.clone().add(origins[site]),
+        next = nearest(world);
+      if (next !== site) {
+        rebase(pilot, site, next);
+        site = next;
+        scenes[site].world?.reset();
+      }
+      pilot.drive = power(world, mission.boost);
+      $("#alt").textContent =
+        pilot.pos.length() > (site === 2 ? 4400 : 900)
+          ? "DEEP SPACE"
+          : names[site];
+    }
+    if (seamless && (keys.has("ShiftLeft") || keys.has("ShiftRight")))
+      pilot.drive = mission.boost ? 2700 : 1800;
+    const active = scenes[site];
+    active.load();
+    active.update(t, link);
+    active.world ??= contacts(active.scene, site === 1 ? ground : null);
+    pilot.speedLimit = seamless ? (mission.boost ? 5900 : 4300) : Infinity;
+    const far =
+      seamless &&
+      (pilot.pos.length() > [650, 2100, 6300][site] ||
+        (site === 1 &&
+          (pilot.pos.y < -650 ||
+            Math.hypot(pilot.pos.x, pilot.pos.z) > 660 ||
+            pilot.pos.y > 400)));
+    if (far) active.world.reset();
+    pilot.loaded = !!fit && mission.fitted >= 0;
+    fit?.(mission.fitted);
+    const thrust = pilot.step(
+      dt,
+      keys,
+      cam,
+      nose,
+      site,
+      far ? drift : active.world,
+      mission.steer(keys),
+    );
+    if (seamless) contactBodies(pilot, site);
+    mission.tick(dt, cam);
+    if (
+      !seamless &&
+      !mission.active &&
+      site === 2 &&
+      pilot.pos.distanceTo(V(0, 0, -3000)) < 963
+    ) {
+      view(4);
+      notice = 3;
+      $("#impact").textContent = "THERMAL LIMIT  /  DRONE RESET";
+    }
+    if (pilot.impact) {
+      notice = 1.65;
+      $("#impact").textContent =
+        "CONTACT  /  " +
+        pilot.impact.label +
+        "  ·  " +
+        pilot.impact.speed.toFixed(1) +
+        " M/S";
+    }
+    if ((notice -= dt) <= 0) $("#impact").textContent = "";
+    audio(
+      site,
+      thrust,
+      (site === 0 && pilot.pos.x < -15) ||
+        (site === 1 && pilot.pos.x > 12 && pilot.pos.y < 10),
+      pilot.impact,
+      mission.active,
+      mission.paused || mission.cinematic ? null : pilot.vel.length(),
+      keys.has("KeyB"),
+    );
+    render(dt);
+    $("#clock").textContent = new Date(t * 1000).toISOString().slice(11, 19);
+    $("#info").textContent =
+      (ir ? "IR · 325 K" : nose ? "NOSE" : "CHASE") +
+      "   /   " +
+      pilot.vel.length().toFixed(2) +
+      " M/S" +
+      (thrust ? "   RCS" : "") +
+      (site === 1 && pilot.pos.length() < 700
+        ? pilot.assist
+          ? " · HOVER"
+          : " · LUNAR G"
+        : "");
+  } finally {
+    if (measuring) pacing.end();
+    if (first) {
+      first = false;
+      document.querySelector("#profile").title =
+        "First draw after input " +
+        Math.round(performance.now() - playStart) +
+        " ms";
+    }
+    schedule();
   }
-  if (pilot.impact) {
-    notice = 1.65;
-    $("#impact").textContent =
-      "CONTACT  /  " +
-      pilot.impact.label +
-      "  ·  " +
-      pilot.impact.speed.toFixed(1) +
-      " M/S";
-  }
-  if ((notice -= dt) <= 0) $("#impact").textContent = "";
-  audio(
-    site,
-    thrust,
-    (site === 0 && pilot.pos.x < -15) ||
-      (site === 1 && pilot.pos.x > 12 && pilot.pos.y < 10),
-    pilot.impact,
-  );
-  render(dt);
-  $("#clock").textContent = new Date(t * 1000).toISOString().slice(11, 19);
-  $("#info").textContent =
-    (ir ? "IR · 325 K" : nose ? "NOSE" : "CHASE") +
-    "   /   " +
-    pilot.vel.length().toFixed(2) +
-    " M/S" +
-    (thrust ? "   RCS" : "") +
-    (site === 1 ? (pilot.assist ? " · HOVER" : " · LUNAR G") : "");
-  schedule();
 }
 $("main").hidden =
   !!round || movie || params.has("reel") || params.get("hud") === "0";
@@ -448,9 +622,19 @@ if (params.has("study")) {
     !bench &&
     !params.has("free") &&
     !params.has("hud")
-  )
-    mission.begin(0);
-  else approachFlight(params.get("contact"));
+  ) {
+    mission.title();
+    setTimeout(() => {
+      if (mission.paused && first) {
+        pad ??= launch();
+        scenes[0].load();
+        render(0, true);
+      }
+    }, 550);
+    $("#profile").textContent =
+      "Launch ready " + Math.round(performance.now()) + " ms";
+  } else approachFlight(params.get("contact"));
+  $("#profile").hidden = !(bench || params.has("profile"));
   if (bench) size(1920, 1080);
   else {
     size();

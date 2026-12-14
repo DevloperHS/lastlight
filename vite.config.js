@@ -2,6 +2,19 @@ import { existsSync } from "node:fs";
 import fs from "node:fs";
 import { defineConfig } from "vite";
 export default defineConfig({
+  // Keep the WebGL renderer cacheable across gameplay and shader revisions.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "three-core", test: /three\.core\.js$/, priority: 2 },
+            { name: "webgl", test: /three\.module\.js$/, priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   server: { watch: { ignored: ["**/checks/**", "**/media/**", "**/refs/**"] } },
   plugins: [
     {

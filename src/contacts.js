@@ -1,3 +1,6 @@
+const cargo = [-2.8, 0, 2.8].flatMap((x) =>
+  [-2.8, 0, 2.8].map((y) => [x, y, 0, 1.46]),
+);
 import { T, V } from "./kit.js";
 
 // Local hull, outboard RCS pods and dish. All distances are metres.
@@ -9,6 +12,11 @@ const hull = [
   [0.97, 0, 0, 0.42],
   [-0.33, 0.63, -0.21, 0.32],
 ];
+const packed = hull.concat(
+  [-1.26, -0.88, 0.88, 1.26].flatMap((x) =>
+    [0.46, 0.748].map((y) => [x, y, 0.23, 0.205]),
+  ),
+);
 const X = V(),
   D = V(),
   P = V(),
@@ -148,15 +156,17 @@ export function contacts(scene, height) {
     reset() {
       valid = false;
     },
-    advance(pos, vel, rotation, accel, dt) {
+    advance(pos, vel, rotation, accel, dt, carrying = false, loaded = false) {
       scene.updateMatrixWorld();
       for (const b of moving) sync(b, valid ? dt : 0);
       valid = true;
       if (dt <= 0) return;
-      const parts = hull.map(([x, y, z, r]) => ({
-        offset: V(x, y, z).applyQuaternion(rotation),
-        r,
-      }));
+      const parts = (carrying ? cargo : loaded ? packed : hull).map(
+        ([x, y, z, r]) => ({
+          offset: V(x, y, z).applyQuaternion(rotation),
+          r,
+        }),
+      );
       vel.addScaledVector(accel, dt * 0.5);
       let elapsed = 0,
         impact,
@@ -164,7 +174,7 @@ export function contacts(scene, height) {
       for (let bounce = 0; bounce < 8 && elapsed < 1; bounce++) {
         const span = 1 - elapsed,
           d = vel.clone().multiplyScalar(dt * span);
-        candidates(pos, 1.5 + d.length());
+        candidates(pos, (carrying ? 5.6 : loaded ? 1.8 : 1.5) + d.length());
         let hit;
         for (const { offset, r } of parts) {
           const next = trace(pos.clone().add(offset), d, r, elapsed, span);

@@ -1,0 +1,375 @@
+[hidden] {
+  display: none !important;
+}
+#titleScreen,
+#chart,
+#cut {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+}
+#titleScreen {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  background:
+    linear-gradient(90deg, #02030a00 23%, #050b15cc 70%, #030609),
+    url(/orbit.webp) 32% center/cover no-repeat;
+}
+#titleScreen > div {
+  margin-right: 9vw;
+  width: 34vw;
+  min-width: 330px;
+  padding: 3vw 0;
+}
+#titleScreen small,
+#chart small,
+#shotName {
+  color: #ffc37a;
+  letter-spacing: 0.23em;
+  font-size: 11px;
+}
+h1 {
+  font: 700 clamp(66px, 8.3vw, 148px) / 0.85 Arial;
+  letter-spacing: -0.055em;
+  margin: 0.3em 0;
+}
+#titleScreen p,
+#mapText {
+  color: #c2cbd4;
+  font: 16px/1.5 Arial;
+  letter-spacing: 0;
+  margin: 1.4em 0;
+}
+#startGame,
+#plot,
+#continue {
+  background: #ffc37a;
+  color: #10141a;
+  border: 0;
+  text-shadow: none;
+  font: bold 12px Arial;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 15px 24px;
+}
+#startGame:disabled {
+  opacity: 0.6;
+}
+#sandbox {
+  margin-left: 18px;
+}
+#cut {
+  pointer-events: none;
+  box-shadow:
+    inset 0 6vh black,
+    inset 0 -6vh black;
+}
+#skip {
+  pointer-events: auto;
+  position: absolute;
+  right: 4%;
+  bottom: 1.1vh;
+  border: 0;
+}
+#shotName {
+  position: absolute;
+  left: 4%;
+  top: 2.3vh;
+}
+#diagnosis {
+  position: absolute;
+  right: 4%;
+  top: 16%;
+  padding: 14px;
+  background: #120b06df;
+  line-height: 2;
+  border-left: 2px solid #ff9056;
+}
+#voice {
+  position: fixed;
+  z-index: 10;
+  bottom: 10%;
+  right: 3%;
+  border: 0;
+  color: #d6e1ea;
+}
+#caption {
+  position: fixed;
+  z-index: 9;
+  bottom: 11%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 69vw;
+  width: max-content;
+  padding: 9px 14px;
+  background: #060a10dc;
+  font: 16px/1.4 Arial;
+  letter-spacing: 0.2px;
+  text-align: center;
+}
+#profile {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  background: #000c;
+  z-index: 13;
+  font-size: 10px;
+}
+#chart {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 70% 40%, #142332ee, #050912fb 72%);
+  overflow: auto;
+}
+.mapbody {
+  width: min(800px, 87vw);
+  padding: 3vh 0;
+}
+#mapTitle {
+  font-size: clamp(24px, 4vw, 44px);
+  letter-spacing: -0.03em;
+}
+#route {
+  display: block;
+  width: 100%;
+  height: min(40vh, 370px);
+  overflow: visible;
+}
+#roads path {
+  stroke: #fbb560;
+  stroke-width: 2;
+  fill: none;
+  stroke-dasharray: 4 5;
+  opacity: 0;
+}
+#roads .old {
+  opacity: 0.6;
+  stroke: #69d7c6;
+  stroke-dasharray: none;
+}
+#roads .next {
+  opacity: 1;
+}
+#pins text {
+  font:
+    14px Consolas,
+    monospace;
+  letter-spacing: 1.5px;
+  fill: #efefea;
+  paint-order: stroke;
+  stroke: #101720;
+  stroke-width: 4px;
+}
+#manifest {
+  display: flex;
+  gap: 2em;
+  flex-wrap: wrap;
+  color: #8996a6;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#manifest .fitted {
+  color: #77e2c4;
+}
+#mapKey {
+  margin-left: auto;
+}
+body:not(.playing) #mapKey {
+  display: none;
+}
+.playing #mode {
+  margin-left: 12px;
+}
+#guideHint {
+  font: 12px/1.5 Arial;
+  color: #aab8c7;
+  margin-bottom: 7px;
+}
+#inventory {
+  color: #77e2c4;
+  margin-bottom: 6px;
+}
+#inventory:empty {
+  display: none;
+}
+#marker.berth::before {
+  transform: none;
+  width: 58px;
+  height: 58px;
+  outline: 1px solid #0008;
+  border-width: 2px;
+}
+#marker.berth #range {
+  top: 68px;
+}
+#marker.berth.ready::before {
+  border-color: #87ffd9;
+}
+#mode:hover,
+#mapKey:hover,
+#assist:hover,
+#interact:enabled:hover {
+  color: white;
+}
+#startGame:enabled:hover,
+#plot:hover,
+#continue:hover {
+  background: #ffe0ac;
+}
+@media (max-width: 730px) {
+  #titleScreen {
+    justify-items: start;
+    align-items: end;
+    background:
+      linear-gradient(0deg, #03060cf7 16%, #03060922 95%),
+      url(/orbit.webp) 32% center/cover;
+  }
+  #titleScreen > div {
+    margin: 0 0 10vh 6vw;
+    min-width: 88vw;
+  }
+  #manifest {
+    gap: 0.6em;
+  }
+  #route {
+    height: 30vh;
+  }
+  #mapText,
+  #caption {
+    font-size: 13px;
+  }
+  #voice {
+    bottom: 16%;
+  }
+}
+@media (max-width: 950px), (max-height: 740px) {
+  #guideHint {
+    display: none;
+  }
+  #objective {
+    padding: 10px 14px;
+    width: min(288px, 88vw);
+  }
+  #objective h2 {
+    font-size: 18px;
+    margin: 4px 0;
+  }
+  #brief {
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 5px 0;
+  }
+  #objective button {
+    padding: 7px 9px;
+  }
+  #chart:not([hidden]) ~ #caption {
+    bottom: 4%;
+  }
+}
+#course,
+#survey,
+#adapter,
+#mapDistance,
+#divert {
+  font:
+    11px/1.5 Consolas,
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c4d4dd;
+}
+#adapter {
+  opacity: 0.75;
+  margin-top: 28px;
+}
+#survey,
+#course {
+  position: absolute;
+  padding: 7px 12px;
+  background: #020913ba;
+  text-shadow: 0 1px 4px black;
+}
+#survey {
+  right: 3%;
+  top: 12%;
+  color: #95e3d3;
+  border-right: 2px solid #75c0bd;
+}
+#course {
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#divert {
+  display: inline-flex;
+  gap: 16px;
+  margin: 8px 20px 15px 0;
+}
+#divert button {
+  font: inherit;
+  color: #9edbd6;
+  border: 0;
+  padding: 6px;
+  cursor: pointer;
+}
+#divert button:hover {
+  color: white;
+  background: #174044;
+}
+#mapDistance {
+  color: #f2c38e;
+}
+@media (max-width: 860px) {
+  #survey {
+    font-size: 10px;
+    max-width: 38vw;
+    text-align: right;
+  }
+  #course {
+    font-size: 10px;
+    bottom: 9%;
+  }
+  #divert {
+    gap: 4px;
+  }
+  #range {
+    white-space: nowrap;
+  }
+}
+#caption {
+  pointer-events: none;
+  bottom: 15%;
+}
+#chart:not([hidden]) ~ #caption {
+  bottom: 1.5%;
+  font-size: 13px;
+}
+#mapText {
+  margin: 0.75em 0;
+}
+#course {
+  bottom: 9.4%;
+}
+#range {
+  white-space: nowrap;
+}
+@media (max-height: 690px) {
+  #route {
+    max-height: 35vh;
+  }
+  .mapbody {
+    padding: 2vh 0 9vh;
+  }
+  #caption {
+    font-size: 13px;
+  }
+  #course {
+    bottom: 11%;
+  }
+  #caption {
+    bottom: 18%;
+  }
+}

@@ -1,21 +1,57 @@
-// White-light view. All distances on the disc are in solar radii.
+import {
+  DataTexture,
+  RepeatWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+} from "three";
+
+// R and G store independent flow fields. B stores the distance between
+// convection fronts, A the temperature of the nearest cell. Do the nine
+// candidate comparisons only once per texel, never per frame.
+export function solarTexture() {
+  const data = new Uint8Array(256 * 256 * 4);
+  let seed = 37827;
+  for (let i = 0; i < data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    data[i] = seed >>> 24;
+    data[i + 1] = (seed >>> 16) & 255;
+  }
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      let near = 99,
+        far = 99,
+        heat = 0;
+      for (let j = (y >> 3) - 1; j <= (y >> 3) + 1; j++) {
+        for (let i = (x >> 3) - 1; i <= (x >> 3) + 1; i++) {
+          const k = ((j & 31) * 32 + (i & 31)) * 4;
+          const dx = x - i * 8 - 0.25 - data[k] * 0.0255;
+          const dy = y - j * 8 - 0.25 - data[k + 1] * 0.0255;
+          const r = dx * dx + dy * dy;
+          if (r < near) {
+            far = near;
+            near = r;
+            heat = data[k + 4096];
+          } else if (r < far) far = r;
+        }
+      }
+      const at = (y * 256 + x) * 4;
+      data[at + 2] = Math.min(255, (far - near) * 13);
+      data[at + 3] = heat;
+    }
+  }
+  const map = new DataTexture(data, 256, 256);
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.magFilter = LinearFilter;
+  map.generateMipmaps = map.needsUpdate = true;
+  return map;
+}
+
+// A warm photographic grade mixes the continuum with emission detail.
 export const solar = /* glsl */ `
- float convection(vec2 p,float footprint){
-   // The gap to the second nearest upwelling traces the dark downflow lanes.
-   if(footprint>1.25)return 0.;
-   vec2 base=floor(p),f=fract(p),best=vec2(9.);
-   float heat=0.;
-   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-     vec2 k=vec2(float(x),float(y));
-     vec2 seed=vec2(hash(base+k),hash(base+k+17.31));
-     vec2 delta=k+.5+.41*sin(6.283*seed+time*vec2(.139,.084))-f;
-     float v=dot(delta,delta);
-     if(v<best.x)heat=seed.x;
-     best=vec2(min(best.x,v),min(best.y,max(best.x,v)));
-   }
-   float lane=smoothstep(.01,.245,best.y-best.x);
-   float cap=lane*(.83+.31*heat-.15*best.x);
-   return (cap-.68)*(1.-smoothstep(.29,1.25,footprint));
+ uniform sampler2D solarField;
+ vec2 solarFlow(vec2 p){
+   return textureLod(solarField,p/256.,0.).rg;
  }
 
  float sunspot(vec2 p,float radius,float width){
@@ -51,14 +87,27 @@ export const solar = /* glsl */ `
  // Three scales of convection fade separately as the optical footprint
  // expands. A distant disc keeps the large cells without crawling speckles.
  vec2 solarCells(vec2 p,float footprint){
-   vec2 flow=vec2(noise(p*37.+time*.017),noise(p*61.-time*.022))-.5;
-   vec2 s=mat2(.8,.6,-.6,.8)*p+.008*flow;
-   float fine=convection(s*516.,footprint*516.);
-   float coarse=convection((s+.001*flow)*132.,footprint*132.);
-   float grains=(noise(s*241.-flow.y)-.5)*(1.-smoothstep(.55,1.65,footprint*241.));
-   float mottling=.64*noise(s*88.+flow.x)+.36*noise(s*32.+flow.y);
-   float detail=.19*fine+.082*coarse+.135*grains+.125*(mottling-.5);
-   return vec2(detail+.037*flow.x,mottling);
+   vec2 advection=vec2(.057,-.038)*time;
+   vec2 swirl=solarFlow(p*11.+advection)-.5;
+   vec2 flow=solarFlow(p*35.+swirl*1.6-advection)-.5;
+   vec2 s=mat2(.8,.6,-.6,.8)*p+.037*swirl+.010*flow;
+   vec2 convection=solarFlow(s*92.+flow+advection)-.5;
+   float lod=log2(max(.001,footprint*690.));
+   vec4 medium=textureLod(solarField,s*3.14+.009*convection,lod);
+   // At docking distance resolve turbulent filaments inside the large cells.
+   // The same sample contains independent grain in RG. Shear the fine layer
+   // along the local flow without rescaling surface features as we approach.
+   float closeup=1.-smoothstep(.00043,.00165,footprint);
+   vec2 shear=vec2(.0039,-.0018)*convection.x+vec2(.0012,.0007)*convection.y;
+   vec4 fine=textureLod(solarField,(s+.002*flow+shear)*12.9,lod+2.);
+   float filament=1.-abs(solarFlow(s*42.+convection*.85).r*2.-1.);
+   float mottling=.50+.49*convection.y+.31*flow.x+.20*swirl.y;
+   float broad=.19*(medium.b-.72)+.10*(medium.a-.5)+.25*(fine.b-.72);
+   float striae=.26*(medium.r-.5)+.13*(medium.g-.5)+.18*(fine.a-.5)
+       +.23*(fine.r-.5)+.12*(fine.b-.70);
+   float detail=mix(broad,striae,.88*closeup)
+       +.13*(mottling-.5)+.095*(filament-.5)+.079*convection.x;
+   return vec2(detail,mottling);
  }
 
  vec3 photosphere(vec2 q,float mu,float pixel){
@@ -82,10 +131,12 @@ export const solar = /* glsl */ `
    spots=max(spots,activeRegion((p-vec2(-2.19,.18))*vec2(1.29,1.6),footprint*1.4,field.y,e));
    float limb=1.-mu;
    float contrast=(1.-smoothstep(1.36,1.57,abs(lat)))*(.5+.5*mu);
-   float brightness=.968+contrast*field.x;
-   // Bright magnetic faculae are most conspicuous near the limb.
-   brightness+=(a+b+c+d+e)*(.073+.39*limb*limb);
-   vec3 white=vec3(1.,.996,.98)-vec3(0.,.009,.034)*limb*limb;
-   return white*(.30+.70*mu)*brightness*(1.-spots);
+   float faculae=(a+b+c+d+e)*(.23+.32*limb*limb);
+   float heat=contrast*field.x+faculae;
+   // Keep the green channel on the measured limb curve. Cooler
+   // channels fall off more quickly so the rim reads as incandescent.
+   vec3 continuum=vec3(.77+.39*mu,.944*(.30+.70*mu),.033+.63*mu*mu);
+   vec3 emission=continuum+heat*vec3(.69,1.11,1.68)*(.40+.60*mu);
+   return max(vec3(0.),emission)*(1.-spots);
  }
 `;

@@ -1,4 +1,4 @@
-![Release over the terminator](checks/round-10/1-orbit.png)
+![Release over the terminator](checks/round-15/1-orbit.png)
 
 # Sun Mind
 
@@ -6,11 +6,21 @@ Pilot an inspection drone through a speculative solar-powered computing network.
 
 ## Last Light
 
-The default mode is a four-leg adventure. Pick up the recorder, collect a shield on the Moon, recover the relay memory and transmit it from the outer beacon. Transfers between sites are cuts. The two solar legs share the same flight space. A strike can cost hull integrity. Wait too long near the Sun and the heat shield fails. A failed solar return restarts at the inbound solar checkpoint. Progress lasts for the current session. The linked film predates the adventure and the revised Sun.
+The shelters have one night of power left. Launch Collector 07 and recover the wheel in Earth orbit, the shield at the lunar foundry and the inverter at the solar relay. Fly the completed collector to the last square berth. Watch 64 streams rise to the array, follow the blue-white link home and reconnect the Earth receiver. The film above predates the playable campaign.
 
-Use **F** to toggle optional guidance. Manual thrust overrides it. **X** operates the highlighted device once the drone is close and slow enough. At the damaged relay press **I** for infrared, then press **X** in the green window on two successive sweeps. Misses add eight heat points. **Enter** accepts transfers and retries. **R** retries the sector. **M** leaves the adventure for free flight or starts a new run. Open `/?free` for the original site selector.
+**Enter** starts the launch or accepts the next objective. **Esc** skips the opening. The chart pauses flight. Selecting a destination changes the bearing and leaves the position and velocity intact. **M** reviews the map during the campaign. Use **1**, **2** or **3** to explore Earth, Moon or Sun, and **0** to resume your mission. **P** exits to free flight or returns to the title. **V** toggles synthetic narration. Captions remain available.
 
-The solar sphere is rendered with a ray intersection in the sky pass and masked against the same geometry in the collector pass. Its scale and the heat model are compressed for play. Surface detail, magnetic loops and rotation are procedural. The HUD reports distance to the interaction position, offset from the body.
+Fly manually or use **F** to guide the ship. Dragging, applying thrust, rolling or braking releases guidance. **Shift** with thrust engages full power, even near hardware. Coasting preserves velocity. **X** interacts at low speed. At the relay use **I** for infrared and release both catches with two timed presses in the green band. The final berth requires one timed lock. **R** restarts at a checkpoint. Closing or reloading clears the run.
+
+For optional science missions, aim the camera toward the center of a nearby world and press **N**. Hold the sightline for two seconds. Earth unlocks overdrive, the Moon improves cooling and the Sun repairs the hull. Each survey earns 250 XP on top of the 1,250 XP for completing the mission.
+
+### Continuous flight and performance
+
+`universe.js` defines fixed world positions, changing local origins for nearby hardware without changing the inertial state. The two ports beyond Earth are about 15 and 63 game kilometres away. The scale, engine thrust, thermal model and animated power flows are fictional. Local lunar gravity is optional. The planets do not move along real ephemerides. The route diagram is schematic. Guidance uses approach waypoints and braking, with no general obstacle avoidance. The launch montage and activation shots use directed cameras.
+
+`sky.js` resolves visible bodies by ray distance. Detailed hardware loads near each port. Distant terrain shares vertices with the close mesh and uses a coarser index buffer. Live textures are compressed copies. High-resolution source textures remain available for captures. The title reports the browser adapter. Open `/?profile` for render size, FPS and GPU draw timing if available. The 30 FPS cap can drop to 24 FPS with adaptive resolution. The 66% threshold is a draw-time budget, independent of system-wide GPU utilization or fan speed.
+
+Design references include [NASA on trajectories](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/), [Epic on camera-relative coordinates](https://dev.epicgames.com/documentation/en-us/unreal-engine/large-world-coordinates-rendering-in-unreal-engine-5) and [Three.js renderer options](https://threejs.org/docs/pages/WebGLRenderer). Windows controls the [per-application graphics preference](https://www.nvidia.com/content/Control-Panel-Help/vLatest/en-us/mergedProjects/3D%20Settings/Setting_the_Preferred_Graphics_Processor.htm).
 
 ## Fly
 
@@ -24,15 +34,15 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | Q / E | Roll |
 | B | Hold for counterthrust until stopped |
 | G | Toggle lunar gravity compensation. HOVER cancels gravity, LUNAR G enables 1.62 m/s² downward acceleration. |
-| T in free flight | Begin a steerable impact approach at this site |
-| R | Return to the current site and stop |
-| 1 / 2 / 3 in free flight | Earth orbit / lunar factory / inner swarm |
+| Shift + thrust | Full burn |
+| R | Restart the current mission checkpoint |
+| 1 / 2 / 3 set bearings | Earth orbit / lunar factory / inner swarm |
 | C / I | Toggle nose camera / infrared |
 | L | Toggle the optical link overlay in Earth orbit |
 | U | Hide or restore the instruments |
 | H | Toggle the flight guide |
 
-Release thrust to coast. Apply opposing thrust to slow down. The drone rebounds or slides when it contacts hardware and ground. The cockpit reports relative normal speed at impact. The chase camera shortens its boom near a wall. Press T to try a collision with the stage, rover or passing collector on sites 1, 2 or 3. Direct approaches also work with `/?contact=stage`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
+Release thrust to coast. Apply opposing thrust to slow down. The drone rebounds or slides when it contacts hardware and ground. The cockpit reports relative normal speed at impact. The chase camera shortens its boom near a wall.  Direct approaches also work with `/?contact=stage`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
 
 ## Contact model
 
@@ -42,8 +52,8 @@ Run `node --test scripts/contacts.test.js` for contact tests independently of th
 
 ## Design
 
-- `src/main.js` controls flight, site selection, capture and the separate sky and foreground rendering passes. The renderer uses a paced timer fallback when display callbacks are delayed in a docked webview.
-- `src/kit.js` supplies material and geometry helpers. `orbit.js`, `moon.js` and `swarm.js` construct each location. `sky.js` shades Earth, the stellar background and the Sun. `drone.js` integrates translation and drives the gas jets. `sound.js` supplies interior Web Audio and original phrases recorded with the Microsoft Zira synthetic voice through `scripts/radio.ps1`.
+- `src/main.js` controls flight, site selection, capture and the separate sky and foreground rendering passes. The renderer paces animation frames and pauses drawing on static screens.
+- `src/kit.js` supplies material and geometry helpers. `orbit.js`, `moon.js` and `swarm.js` construct each location. `sky.js` shades Earth, the stellar background and the Sun. `drone.js` integrates translation and drives the gas jets. `sound.js` supplies interior Web Audio and original phrases recorded with the Microsoft Zira synthetic voice through `scripts/radio.ps1`. Mission lines live in `src/lines.json` and are rendered with `scripts/voice.ps1`.
 - `fabrication.js` and `hull.js` build rigid spacecraft subassemblies. `regolith.js` defines terrain and ground contact. `plant.js` builds connected industrial structures. `director.js` contains the ten takes used for playback and capture.
 - `src/physics.js` drives a 2,000 m rail with 201 coils and a 2,420 m/s exit velocity. The free trajectory uses constant local lunar gravity. Three tilted orbital shells have distinct radii with time compressed for the camera.
 - The planetary backgrounds and orbital sightlines use artistic scale compression. Earth lights and surface geography share spherical coordinates. The nearby stage, unfolding sequence, rover and launches loop. The solar corona is a screen-space approximation. Exposure and thermal colors are illustrative. The terrain, hulls and machinery are procedural, with cleaner surfaces and more regular shapes than the photographs.
@@ -65,11 +75,11 @@ Run `npm run build` for the static site. For local development use the following
 | `/?benchmark` | 1920×1080 drawing buffer with a three-second render-loop counter. Hover over the rate for the GPU. |
 | `/?reel` | Preview the film’s camera moves without audio. |
 | `/?hud=0` | Hide flight instruments |
-| `/?round=12` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
-| `/board?round=11` | Show the reviewed stills and locally downloaded references |
+| `/?round=16` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
+| `/board?round=15` | Show the reviewed stills and locally downloaded references |
 | `/?record` | Render 3,600 frames at 3840×2160, downsample each to 1920×1080 and stream AVC to the local dev server. Requires WebCodecs with H.264 support. |
 
-Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round eleven](checks/round-11/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
+Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round fifteen](checks/round-15/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
 
 To re-encode after the recording page reports completion, run `npm run audio` with Python 3, then `npm run encode` with FFmpeg on PATH. Keep the existing movie under a different name if you want to retain it. The offline mix includes three filtered synthetic radio calls, reactor hum and radiation counter ticks. The supplied film has 20 seconds per site and a 45 Mbps H.264 video stream with AAC audio.
 

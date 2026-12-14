@@ -28,7 +28,7 @@ function stage(p) {
   };
 }
 export function earth(scene) {
-  scene.userData.colliders = [];
+  scene.userData.colliders ??= [];
   const update = stage(scene);
   const positions = [],
     links = [];

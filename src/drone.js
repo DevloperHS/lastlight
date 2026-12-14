@@ -82,7 +82,7 @@ export function drone() {
       const accel = axis
         .clone()
         .applyQuaternion(rotation)
-        .multiplyScalar(site === 2 ? 80 : 5);
+        .multiplyScalar(this.drive ?? (site === 2 ? 80 : 5));
       if (steering) {
         accel.copy(steering);
         if (accel.lengthSq() > 0.004)
@@ -97,13 +97,30 @@ export function drone() {
           .multiplyScalar(
             -Math.min(
               1 / dt,
-              (site === 2 ? 80 : 5) / Math.max(vel.length(), 1e-9),
+              Math.max(
+                this.drive ?? (site === 2 ? 80 : 5),
+                this.drive ? vel.length() * 2 : 0,
+              ) / Math.max(vel.length(), 1e-9),
             ),
           );
         axis.copy(accel).applyQuaternion(rotation.clone().invert()).normalize();
       }
-      if (site === 1 && !this.assist) accel.y -= 1.62;
-      const hit = world.advance(pos, vel, rotation, accel, dt);
+      if (site === 1 && !this.assist && pos.length() < 700) accel.y -= 1.62;
+      // Govern prograde engine input at cruise speed without damping coasting.
+      if (!steering && dt > 0 && Number.isFinite(this.speedLimit)) {
+        const next = vel.clone().addScaledVector(accel, dt);
+        if (next.length() > this.speedLimit)
+          accel.copy(next.setLength(this.speedLimit)).sub(vel).divideScalar(dt);
+      }
+      const hit = world.advance(
+        pos,
+        vel,
+        rotation,
+        accel,
+        dt,
+        this.carrying,
+        this.loaded,
+      );
       if (hit && hit.speed > 0.24 && cooldown <= 0) {
         this.impact = hit;
         shake = Math.min(0.047, 0.005 * hit.speed);

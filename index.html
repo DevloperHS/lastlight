@@ -315,23 +315,121 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="/src/game.css" />
+    <link rel="preload" href="/orbit.webp" as="image" />
   </head>
   <body>
-    <main>
+    <section id="titleScreen" hidden>
+      <div>
+        <small>SUN MIND &nbsp; / &nbsp; A FLIGHT ADVENTURE</small>
+        <h1>LAST<br />LIGHT</h1>
+        <p>
+          The shelters have one night of power left.<br />One satellite still
+          has to reach the Sun.
+        </p>
+        <button id="startGame" data-key="Enter" disabled>
+          Preparing flight…
+        </button>
+        <button data-key="KeyP" id="sandbox">Free flight</button>
+        <div id="adapter"></div>
+      </div>
+    </section>
+    <script>
+      if (!location.search || location.search === "?profile")
+        document.querySelector("#titleScreen").hidden = false;
+    </script>
+    <section id="cut" hidden>
+      <span id="shotName"></span
+      ><button data-key="Escape" id="skip">Skip &nbsp; ESC</button>
+      <div id="diagnosis" hidden>
+        COLLECTOR 07 &nbsp; / &nbsp; INCOMPLETE<br /><b
+          >Guidance wheel &nbsp; · &nbsp; Heat shield &nbsp; · &nbsp;
+          Inverter</b
+        >
+      </div>
+    </section>
+    <section id="chart" hidden>
+      <div class="mapbody">
+        <small id="mapStatus"></small>
+        <h2 id="mapTitle"></h2>
+        <svg
+          id="route"
+          viewBox="0 0 800 330"
+          aria-label="Flight path from Earth to the Moon, the solar relay, the array and back"
+        >
+          <defs>
+            <radialGradient id="solar">
+              <stop stop-color="#fffdc7" />
+              <stop offset=".7" stop-color="#ffb93d" />
+              <stop offset="1" stop-color="#e95107" />
+            </radialGradient>
+            <radialGradient id="glow">
+              <stop stop-color="#f47816" stop-opacity=".75" />
+              <stop offset="1" stop-color="#ef6000" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="terra" cx=".74" cy=".38">
+              <stop stop-color="#a8e2ff" />
+              <stop offset=".6" stop-color="#45769e" />
+              <stop offset="1" stop-color="#0b1727" />
+            </radialGradient>
+          </defs>
+          <g fill="none" stroke="#b0d2ef" stroke-opacity=".16">
+            <circle cx="696" cy="157" r="94" />
+            <circle cx="696" cy="157" r="186" />
+            <circle cx="696" cy="157" r="401" />
+            <circle cx="696" cy="157" r="612" />
+          </g>
+          <circle fill="url(#glow)" cx="696" cy="157" r="127" />
+          <circle fill="url(#solar)" cx="696" cy="157" r="59" />
+          <circle fill="url(#terra)" cx="92" cy="180" r="38" />
+          <circle fill="#b5b4ae" cx="284" cy="83" r="16" />
+          <g id="roads">
+            <path d="M92 180 Q104 152 132 140" />
+            <path d="M132 140 Q196 57 284 83" />
+            <path d="M284 83 Q396 111 504 199" />
+            <path d="M504 199 Q592 169 621 94" />
+            <path d="M621 94 C753 330 204 356 92 180" />
+          </g>
+          <g id="pins"></g>
+          <circle id="shipPin" fill="white" r="5" />
+        </svg>
+        <div id="manifest"></div>
+        <p id="mapText"></p>
+        <div id="mapDistance"></div>
+        <div id="divert">
+          <button data-key="Digit1">1 Earth</button
+          ><button data-key="Digit2">2 Moon</button
+          ><button data-key="Digit3">3 Sun</button
+          ><button data-key="Digit0">0 Mission</button>
+        </div>
+        <button id="plot" data-key="Enter"></button>
+      </div>
+    </section>
+    <div id="caption" hidden></div>
+    <button id="voice" data-key="KeyV" hidden>Voice on</button>
+    <div id="profile" hidden></div>
+    <main hidden>
       <header>
         <strong>SUN MIND</strong><span id="alt"></span>
-        <button id="mode" data-key="KeyM">Adventure</button>
+        <button id="mapKey" data-key="KeyM">M &nbsp; MAP</button
+        ><button id="mode" data-key="KeyP">Adventure</button>
         <nav>
           <button data-key="Digit1">01 EARTH</button
           ><button data-key="Digit2">02 MOON</button
           ><button data-key="Digit3">03 SUN</button>
         </nav>
       </header>
+      <button id="survey" data-key="KeyN" hidden></button>
+      <div id="course" hidden></div>
       <div id="marker" hidden><span id="range"></span></div>
       <section id="objective" hidden>
+        <div id="inventory"></div>
         <div id="chapter"></div>
         <h2 id="task"></h2>
         <p id="brief"></p>
+        <div id="guideHint">
+          WASD thrust · Shift boost · B brake · Drag to steer
+        </div>
         <div id="condition"></div>
         <button id="assist" data-key="KeyF"></button>
         <div id="sync" hidden>
@@ -354,12 +452,14 @@
         ><button data-key="KeyH">H FLIGHT GUIDE</button>
       </footer>
       <aside hidden>
-        M　 Adventure / free flight<br />F　 Target guidance<br />X　
-        Interact<br />ENTER　 Continue<br />WASD / ARROWS　 Translate<br />DRAG　
-        Look around<br />Q E　 Roll<br />SPACE / CTRL　 Rise / descend<br />B　
-        Hold to brake<br />G　 Lunar gravity compensation<br />T　 Impact
-        approach<br />R　 Reset flight<br />L　 Optical links<br />C　 Chase /
-        nose<br />I　 Infrared<br />U　 Toggle instruments<br />H　 Close guide
+        M　 Route map<br />P　 Adventure / free flight<br />V　 Voice on or
+        off<br />F　 Target guidance<br />X　 Interact<br />ENTER　 Continue<br />WASD
+        / ARROWS　 Translate<br />DRAG　 Look around<br />Q E　 Roll<br />SPACE
+        / CTRL　 Rise / descend<br />SHIFT + W　 Full burn<br />B　 Hold to
+        brake<br />G　 Lunar gravity compensation<br />1 / 2 / 3　 Earth / Moon
+        / Sun<br />0　 Resume objective<br />N　 Survey body center<br />R　
+        Retry checkpoint<br />L　 Optical links<br />C　 Chase / nose<br />I　
+        Infrared<br />U　 Toggle instruments<br />H　 Close guide
       </aside>
     </main>
     <div id="fade"></div>

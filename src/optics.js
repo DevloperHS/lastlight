@@ -78,12 +78,12 @@ void main(){
  gl_FragColor=vec4(col,1.);
 }
 `;
-export function optics(renderer, offline) {
+export function optics(renderer, offline, quiet = false) {
   const supported = renderer.extensions.has("EXT_color_buffer_float");
   const type = supported ? T.HalfFloatType : T.UnsignedByteType;
   const raw = new T.WebGLRenderTarget(1, 1, {
     type,
-    samples: offline ? 0 : 4,
+    samples: offline ? 0 : quiet ? 2 : 4,
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
   });
   const small = () =>
