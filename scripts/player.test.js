@@ -52,10 +52,34 @@ function startFlight(t) {
     assert.equal(get("chart").hidden, true);
     assert.equal(get("objective").hidden, false);
   }
-  return { game, get, pilot, camera, assertFlying };
+  function playScene(name, minimumSeconds) {
+    const position = pilot.pos.clone();
+    const velocity = pilot.vel.clone();
+    assert.equal(game.cinematic, true, name + " must play");
+    const skipAttempts = ["Escape", "Enter", "KeyP"];
+    let frames = 0;
+    while (game.cinematic && frames < 30 * 30) {
+      assert.equal(game.paused, false);
+      if (frames < skipAttempts.length) {
+        const key = skipAttempts[frames];
+        game.action(key);
+        assert.equal(game.cinematic, true, key + " skipped " + name);
+      }
+      game.direct(1 / 30, camera);
+      assert.deepEqual(pilot.pos, position, name + " displaced the ship");
+      assert.deepEqual(pilot.vel, velocity, name + " changed ship velocity");
+      assert.ok(camera.position.toArray().every(Number.isFinite));
+      assert.ok(camera.quaternion.toArray().every(Number.isFinite));
+      frames++;
+    }
+    assert.ok(frames >= minimumSeconds * 30 - 1, name + " ended early");
+    assertFlying();
+  }
+  playScene("launch and separation", 16);
+  return { game, get, pilot, camera, assertFlying, playScene };
 }
 
-test("Enter begins piloting immediately without a mandatory map or movie", (t) => {
+test("Enter plays the mandatory launch and hands off to flight without a map", (t) => {
   const { game, get, camera, assertFlying } = startFlight(t);
   assertFlying();
   game.tick(1 / 30, camera);
@@ -92,13 +116,22 @@ test("the shield can be recovered first without a cut or repositioning", (t) => 
   assert.deepEqual(pilot.pos, standoff);
   assert.deepEqual(pilot.vel, velocity);
 });
-test("the player keeps flying through final docking, extraction and grid startup", (t) => {
-  const { game, get, pilot, camera, assertFlying } = startFlight(t);
+test("commissioning, extraction and grid startup return to the same flight", (t) => {
+  const { game, get, pilot, camera, assertFlying, playScene } = startFlight(t);
   const run = (frames) => {
     for (let n = 0; n < frames; n++) {
       game.tick(1 / 30, camera);
       assertFlying();
     }
+  };
+  const finishInteraction = (name, minimumSeconds) => {
+    const position = pilot.pos.clone();
+    for (let i = 0; i < 60 && !game.cinematic; i++) {
+      game.tick(1 / 30, camera);
+      assert.deepEqual(pilot.pos, position);
+    }
+    playScene(name, minimumSeconds);
+    run(1);
   };
   const collect = (site, point) => {
     game.action("Digit" + (site + 1));
@@ -117,18 +150,18 @@ test("the player keeps flying through final docking, extraction and grid startup
   };
   lock();
   lock();
-  run(46);
+  finishInteraction("commissioning", 4);
   assert.equal(pilot.carrying, true);
   pilot.pos.copy(origins[2]).add(V(-340, 110, -1499));
   lock();
-  run(46);
+  finishInteraction("extraction", 13);
   assert.equal(game.online, true);
   assert.equal(pilot.carrying, false);
   run(400);
   pilot.pos.set(9, 1, -54);
   run(1);
   game.action("KeyX");
-  run(280);
+  finishInteraction("grid startup", 7);
   assert.equal(get("task").textContent, "A new dawn");
   assert.equal(get("story").hidden, true);
 });

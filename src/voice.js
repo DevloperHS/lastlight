@@ -19,7 +19,17 @@ export function speak(id) {
     current.volume = 0.83;
     current.play().catch(() => {});
   }
-  timer = setTimeout(silence, Math.max(4300, text.length * 61));
+  const duration = {
+    launch: 6950,
+    release: 4110,
+    fault: 4900,
+    orbit: 4400,
+    dock: 5100,
+    power: 5650,
+    online: 5250,
+    saved: 6300,
+  };
+  timer = setTimeout(silence, duration[id] ?? Math.max(3000, text.length * 80));
 }
 export function toggleVoice() {
   enabled = !enabled;

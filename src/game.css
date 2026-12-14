@@ -59,32 +59,114 @@ h1 {
 #sandbox {
   margin-left: 18px;
 }
-#cut {
-  pointer-events: none;
-  box-shadow:
-    inset 0 6vh black,
-    inset 0 -6vh black;
+/* Retain the outgoing frame while its overlay fades. The WebGL canvas
+   remains live beneath both the cinematic and flight instruments. */
+main,
+#cut,
+#titleScreen,
+#diagnosis,
+#caption {
+  --fade-time: 440ms;
+  transition: opacity var(--fade-time) ease;
+  transition:
+    opacity var(--fade-time) ease,
+    display var(--fade-time) allow-discrete;
 }
-#skip {
-  pointer-events: auto;
+body.inFilm main,
+main[hidden],
+#cut[hidden],
+#titleScreen[hidden],
+#diagnosis[hidden],
+#caption[hidden] {
+  opacity: 0;
+}
+body.inFilm main,
+body.inFilm main *,
+main[hidden] *,
+#titleScreen[hidden] * {
+  pointer-events: none !important;
+}
+#cut {
+  --bar-height: clamp(32px, 6.5vh, 76px);
+  pointer-events: none;
+}
+#cut::before,
+#cut::after {
+  content: "";
   position: absolute;
-  right: 4%;
-  bottom: 1.1vh;
-  border: 0;
+  inset-inline: 0;
+  height: var(--bar-height);
+  background: #020305;
+  transition: transform var(--fade-time) ease-in-out;
+}
+#cut::before {
+  top: 0;
+}
+#cut::after {
+  bottom: 0;
+}
+#cut[hidden]::before {
+  transform: translateY(-100%);
+}
+#cut[hidden]::after {
+  transform: translateY(100%);
 }
 #shotName {
   position: absolute;
   left: 4%;
-  top: 2.3vh;
+  top: calc(var(--bar-height) * 0.5);
+  transform: translateY(-50%);
+  font-size: clamp(9px, 1vw, 12px);
 }
 #diagnosis {
+  --fade-time: 360ms;
   position: absolute;
   right: 4%;
   top: 16%;
-  padding: 14px;
-  background: #120b06df;
-  line-height: 2;
-  border-left: 2px solid #ff9056;
+  padding: 16px 20px;
+  background: linear-gradient(105deg, #040911f5, #070b12c9);
+  border-left: 2px solid #f4b575;
+}
+#diagnosis small {
+  color: #ffc37a;
+  letter-spacing: 0.17em;
+}
+#diagnosis strong {
+  display: block;
+  margin-block: 8px;
+  font: 500 clamp(16px, 1.6vw, 22px) / 1.25 Arial;
+  letter-spacing: 0;
+}
+#diagnosis ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: #c2cbd4;
+  font: 14px/1.7 Arial;
+  letter-spacing: 0;
+}
+#diagnosis li::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  border: 1px solid #f4b575;
+  vertical-align: 1px;
+}
+@starting-style {
+  main:not([hidden]),
+  #cut:not([hidden]),
+  #diagnosis:not([hidden]),
+  #caption:not([hidden]) {
+    opacity: 0;
+  }
+  #cut:not([hidden])::before {
+    transform: translateY(-100%);
+  }
+  #cut:not([hidden])::after {
+    transform: translateY(100%);
+  }
 }
 #voice {
   position: fixed;
@@ -95,12 +177,14 @@ h1 {
   color: #d6e1ea;
 }
 #caption {
+  --fade-time: 180ms;
   position: fixed;
   z-index: 9;
   bottom: 11%;
   left: 50%;
   transform: translateX(-50%);
-  max-width: 69vw;
+  max-width: min(69vw, 68ch);
+  text-wrap: balance;
   width: max-content;
   padding: 9px 14px;
   background: #060a10dc;
@@ -373,11 +457,22 @@ body:not(.playing) #mapKey {
     bottom: 18%;
   }
 }
-#prologue {
-  display: block;
-  margin-top: 18px;
-  font-size: 12px;
-  color: #c3d1df;
+body.inFilm #caption {
+  bottom: max(10%, 48px);
+}
+body.inFilm #voice {
+  bottom: 1.5vh;
+}
+@media (prefers-reduced-motion: reduce) {
+  main,
+  #cut,
+  #cut::before,
+  #cut::after,
+  #caption,
+  #titleScreen,
+  #diagnosis {
+    transition: none;
+  }
 }
 #burns {
   display: flex;

@@ -331,7 +331,6 @@
           Preparing flight…
         </button>
         <button data-key="KeyP" id="sandbox">Free flight</button>
-        <button data-key="KeyO" id="prologue">Watch launch</button>
         <div id="adapter"></div>
       </div>
     </section>
@@ -340,13 +339,15 @@
         document.querySelector("#titleScreen").hidden = false;
     </script>
     <section id="cut" hidden>
-      <span id="shotName"></span
-      ><button data-key="Escape" id="skip">Skip &nbsp; ESC</button>
-      <div id="diagnosis" hidden>
-        COLLECTOR 07 &nbsp; / &nbsp; INCOMPLETE<br /><b
-          >Guidance wheel &nbsp; · &nbsp; Heat shield &nbsp; · &nbsp;
-          Inverter</b
-        >
+      <span id="shotName"></span>
+      <div id="diagnosis" role="status" hidden>
+        <small>COLLECTOR 07 &nbsp; / &nbsp; SYSTEM CHECK</small>
+        <strong>Three parts missing</strong>
+        <ul>
+          <li>Guidance wheel</li>
+          <li>Heat shield</li>
+          <li>Power inverter</li>
+        </ul>
       </div>
     </section>
     <section id="chart" hidden>
@@ -406,7 +407,7 @@
         <button id="plot" data-key="Enter"></button>
       </div>
     </section>
-    <div id="caption" hidden></div>
+    <div id="caption" aria-live="polite" aria-atomic="true" hidden></div>
     <button id="voice" data-key="KeyV" hidden>Voice on</button>
     <div id="profile" hidden></div>
     <main hidden>

@@ -46,6 +46,26 @@ export function drone() {
     aim,
     assist: true,
     impact: null,
+    flightPose(cam, nose) {
+      cam.position
+        .copy(pos)
+        .add(
+          (nose
+            ? V(0, 0.1, -0.82)
+            : V(
+                2.04 + 0.25 * Math.sin(clock * 0.22),
+                2.27 + 0.085 * Math.sin(clock * 0.39),
+                7.21,
+              )
+          ).applyQuaternion(nose ? rotation : follow),
+        );
+      cam.quaternion.copy(nose ? rotation : follow);
+      if (!nose) {
+        cam.rotateY(0.079 + 0.012 * Math.sin(clock * 0.22));
+        cam.rotateX(-0.032 + Math.sin(clock * 0.39) * 0.002);
+        cam.rotateZ(0.018 * Math.sin(clock * 0.23) - 0.024 * rollRate);
+      }
+    },
     reset() {
       spin.setScalar(0);
       shake = cooldown = 0;
@@ -163,24 +183,7 @@ export function drone() {
           j.obj.material.opacity = j.life ** 2 * 2.4;
         }
       }
-      cam.position
-        .copy(pos)
-        .add(
-          (nose
-            ? V(0, 0.1, -0.82)
-            : V(
-                2.04 + 0.25 * Math.sin(clock * 0.22),
-                2.27 + 0.085 * Math.sin(clock * 0.39),
-                7.21,
-              )
-          ).applyQuaternion(nose ? rotation : follow),
-        );
-      cam.quaternion.copy(nose ? rotation : follow);
-      if (!nose) {
-        cam.rotateY(0.079 + 0.012 * Math.sin(clock * 0.22));
-        cam.rotateX(-0.032 + Math.sin(clock * 0.39) * 0.002);
-        cam.rotateZ(0.018 * Math.sin(clock * 0.23) - 0.024 * rollRate);
-      }
+      this.flightPose(cam, nose);
       if (world.camera(pos, cam.position) < 1.62) craft.visible = false;
       cam.rotateX(shake * Math.cos(clock * 73));
       cam.rotateZ(shake * 0.7 * Math.sin(clock * 52));

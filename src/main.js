@@ -211,7 +211,7 @@ function size(w = innerWidth, h = innerHeight) {
   );
   cam.updateProjectionMatrix();
 }
-function render(dt, clean = false, mask = false) {
+function render(dt, clean = false, mask = false, blend = 0) {
   scenes[site].load();
   const { scene, update } = scenes[site];
   if (clean || params.has("study")) update(t, link && !clean);
@@ -290,7 +290,7 @@ function render(dt, clean = false, mask = false) {
     }
     renderer.render(vehicle, cam);
   }
-  lens.end(cam, site);
+  lens.end(cam, site, blend);
 }
 function approachFlight(name) {
   // Repeatable approaches use the ordinary flight loop and remain steerable.
@@ -326,18 +326,18 @@ function resetView() {
   zoom = desired = 1;
   yaw = pitch = 0;
 }
-function adjustCamera(dt) {
+function adjustCamera(dt, eye = cam) {
   if (nose) return;
   zoom = T.MathUtils.damp(zoom, desired, 7, dt);
   if (zoom === 1 && !yaw && !pitch) return;
   const turn = new T.Quaternion().setFromEuler(
     new T.Euler(pitch, yaw, 0, "YXZ"),
   );
-  const offset = cam.position.clone().sub(pilot.pos).applyQuaternion(turn);
-  const initial = cam.quaternion.clone().premultiply(turn);
-  cam.position.copy(pilot.pos).addScaledVector(offset, zoom);
-  cam.lookAt(pilot.pos);
-  cam.quaternion.slerp(initial, Math.min(1, 1 / zoom));
+  const offset = eye.position.clone().sub(pilot.pos).applyQuaternion(turn);
+  const initial = eye.quaternion.clone().premultiply(turn);
+  eye.position.copy(pilot.pos).addScaledVector(offset, zoom);
+  eye.lookAt(pilot.pos);
+  eye.quaternion.slerp(initial, Math.min(1, 1 / zoom));
 }
 const mission = expedition(
   scenes,
@@ -354,14 +354,33 @@ const mission = expedition(
     link = false;
     if (!offline) size();
     view(id * 2);
-    $("#fade").style.opacity = 1;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => ($("#fade").style.opacity = 0)),
-    );
   },
   () => ir,
   {
     camera: adjustCamera,
+    flush() {
+      keys.clear();
+      drag = false;
+      orbiting = false;
+      // Hardware animated during the camera move. Interactions resume with
+      // a new contact sample, never a sweep over the length of the shot.
+      for (const scene of scenes) scene.world?.reset();
+    },
+    flightPose(end, carrying) {
+      end.fov = Math.min(
+        94,
+        Math.max(52, (360 / Math.PI) * Math.atan(0.62 / end.aspect)),
+      );
+      pilot.flightPose(end, nose);
+      if (carrying && !nose) {
+        end.position
+          .copy(V(0, 8, 25).applyQuaternion(pilot.rotation))
+          .add(pilot.pos);
+        end.quaternion.copy(pilot.rotation);
+        end.rotateX(-0.16);
+      }
+      adjustCamera(0, end);
+    },
     releaseBurn() {
       keys.delete("KeyW");
       keys.delete("ArrowUp");
@@ -436,7 +455,7 @@ document.querySelectorAll("button[data-key]").forEach(
 );
 window.onkeydown = (e) => {
   if (!e.repeat) action(e.code);
-  keys.add(e.code);
+  if (!mission.cinematic) keys.add(e.code);
   if (e.code === "Space") e.preventDefault();
 };
 window.onkeyup = (e) => keys.delete(e.code);
@@ -448,6 +467,7 @@ canvas.onwheel = (e) => {
   desired = T.MathUtils.clamp(desired * Math.exp(e.deltaY * 0.0018), 1, 160);
 };
 canvas.onpointerdown = (e) => {
+  if (mission.cinematic) return;
   orbiting = e.button === 2;
   drag = true;
   canvas.setPointerCapture(e.pointerId);
@@ -468,6 +488,7 @@ canvas.onpointermove = (e) => {
     );
 };
 let pad, playStart;
+const ascentCam = cam.clone();
 let due = 0,
   first = true;
 // A visible embedded browser can stall its animation callbacks while the
@@ -515,15 +536,21 @@ function tick(now) {
     if (mission.cinematic) {
       const shot = mission.direct(dt, cam);
       if (shot) {
-        if (shot.launch) {
+        if (shot.launch || shot.pad > 0) {
           pad ??= launch();
           lens.begin();
           renderer.clear();
-          pad(renderer, cam, shot.time);
-          lens.end(cam, 0);
-        } else {
-          t = shot.time;
-          render(dt, true);
+          ascentCam.aspect = cam.aspect;
+          pad(renderer, ascentCam, shot.t);
+          lens.end(ascentCam, 0, shot.launch ? 0 : -1);
+        }
+        if (!shot.launch) {
+          t = shot.time ?? t + dt;
+          const active = scenes[site];
+          active.load();
+          active.update(t, false);
+          fit?.(mission.fitted);
+          render(dt, false, false, shot.pad ?? 0);
         }
       }
       return;

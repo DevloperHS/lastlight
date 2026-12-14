@@ -15,9 +15,12 @@ function stage(p) {
   });
   return (t) => {
     for (let j = 0; j < 3; j++) {
-      const u = (t + 2 + j * 29) % 87,
+      // In the campaign the player's collector occupies the first rack.
+      // Other departures happen once, clear of the return corridor.
+      const orbitTime = t + 2 + j * 29,
+        u = p.userData.campaign ? orbitTime : orbitTime % 87,
         { part, open } = shuttles[j];
-      part.visible = u < 54;
+      part.visible = p.userData.campaign ? j !== 0 : u < 54;
       if (!part.visible) continue;
       part.position.set(u * 2.44, 8.1 + u * 0.09, 7 + u * 0.57);
       part.rotation.set(-0.11, u * 0.019, 0.11 + u * 0.007);

@@ -8,7 +8,8 @@ void main(){tc=uv;gl_Position=vec4(position.xy,0.,1.);}
 `;
 const resolve = `
 varying vec2 tc;
-uniform sampler2D source, depths, highlights;
+uniform sampler2D source, depths, highlights, ascent;
+uniform float dissolve;
 uniform vec2 pixel;
 uniform float zNear,zFar;
 uniform int site;
@@ -47,6 +48,7 @@ void main(){
  }
  vec3 spill=texture2D(highlights,tc).rgb;
  col+=spill*.085;
+ if(dissolve>0.)col=mix(col,texture2D(ascent,tc).rgb,dissolve);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }
@@ -104,11 +106,14 @@ export function optics(renderer, offline, quiet = false) {
         source: { value: raw.texture },
         depths: { value: raw.depthTexture },
         highlights: { value: a.texture },
+        dissolve: { value: 0 },
+        ascent: { value: null },
         zNear: { value: 0.15 },
         zFar: { value: 260000 },
         site: { value: 0 },
       },
     });
+  let overlap;
   const composite = material(resolve),
     threshold = material(extract),
     blur = material(filter);
@@ -132,7 +137,7 @@ export function optics(renderer, offline, quiet = false) {
       }
       renderer.setRenderTarget(raw);
     },
-    end(cam, site) {
+    end(cam, site, blend = 0) {
       pass(threshold, a, raw);
       axis.set(1 / a.width, 0);
       pass(blur, b, a);
@@ -141,6 +146,24 @@ export function optics(renderer, offline, quiet = false) {
       composite.uniforms.zNear.value = cam.near;
       composite.uniforms.zFar.value = cam.far;
       composite.uniforms.site.value = site;
+      const { ascent, dissolve } = composite.uniforms;
+      dissolve.value = 0;
+      ascent.value = null;
+      if (blend < 0) {
+        overlap ??= new T.WebGLRenderTarget(raw.width, raw.height, {
+          depthBuffer: false,
+          type,
+        });
+        pass(composite, overlap, raw);
+        return;
+      }
+      if (blend > 0 && overlap) {
+        ascent.value = overlap.texture;
+        dissolve.value = blend;
+      } else if (overlap) {
+        overlap.dispose();
+        overlap = null;
+      }
       pass(composite, null, raw);
     },
   };

@@ -66,3 +66,9 @@ Reviewed the blended terrain in free flight, confirmed the lunar cooling reward 
 Play mission now starts in orbit. The prologue is optional. All three salvage jobs are available immediately, with individual inventory state and an optional chart. Manual burns, braking, heading hold, precision input, camera orbit and zoom remain usable during flight. Extraction and grid restoration run alongside piloting. Added a fallback timer for delayed browser display callbacks.
 
 Tested the shield first, coasting, collision damage and a lunar retry. The Earth-to-Sun course initially intersected an orbital bus. Raised the departure waypoint, cleared the array with full hull and finished in wheel, inverter, shield order. Tested camera zoom during extraction and thrust after restoring power. All 22 automated tests passed and the production build succeeded.
+
+## Required mission scenes
+
+Replaced the optional launch with a required launch and deployment. The last component fitted triggers commissioning in place, regardless of collection order. Docking starts the extraction sequence. Reconnecting the receiver shows Earth lighting up. The camera returns to the pilot after each sequence. Free flight remains separate.
+
+Reset collision tracking across camera sequences so moving hardware cannot register a false impact from the elapsed shot. Verified the ending in the visible Codex browser with 1,250 XP and a stationary ship after control returned. All 22 tests and the production build passed.
