@@ -1,30 +1,104 @@
-![Release over the terminator](checks/round-15/1-orbit.png)
+<div align="center">
 
-# Sun Mind
+<img src="checks/round-15/1-orbit.png" alt="A spacecraft above the sunlit edge of Earth" width="800">
 
-Pilot an inspection drone through a speculative solar-powered computing network. [Play the 60-second film](media/SunMind.mp4) or [see the film frames](checks/film.jpg).
+# Sun Mind · Last Light
 
-## Last Light
+**Earth’s shelters have one night of power left. You’re flying the last collector.**
 
-The shelters have one night of power left. Launch Collector 07 and recover the wheel in Earth orbit, the shield at the lunar foundry and the inverter at the solar relay. Fly the completed collector to the last square berth. Watch 64 streams rise to the array, follow the blue-white link home and reconnect the Earth receiver. The film above predates the playable campaign.
+Recover three missing parts, dock with the Dyson swarm and bring power back to Earth.<br>
+A short spaceflight adventure built with Three.js that runs in your browser.
 
-**Play mission** or **Enter** starts the required launch and deployment sequence. The camera settles behind Collector 07 as control passes to you. Recover the three parts in any order. The first two pickups trigger short radio updates. Fitting the last part, locking the berth and reconnecting Earth each trigger a required cutscene. Fly between these milestones yourself or engage guidance. You can continue flying after completion or press **R** for the menu. The chart pauses flight. Selecting a destination changes the bearing and leaves the position and velocity intact. **M** reviews the map during the campaign. Use **1**, **2** or **3** to explore Earth, Moon or Sun, and **0** to resume your mission. **P** exits to free flight or returns to the title. **V** toggles synthetic narration. Captions remain available.
+[Features](#-features) · [How it works](#-how-it-works) · [Getting started](#-getting-started) · [Controls](#-controls) · [Project structure](#-project-structure) · [Credits](#-credits)
 
-Drag to steer and use **W** to burn. **Hold to fly** aligns and thrusts while pressed. **T** enables bearing hold with player-controlled burns. Hold **W** through deceleration, release to coast and hold **B** to stop. **F** toggles optional automatic guidance. Dragging, applying thrust, rolling or braking releases guidance. **Shift** with thrust engages full power, even near hardware. Coasting preserves velocity. **X** interacts at low speed. At the relay use **I** for infrared and release both catches with two timed presses in the green band. The final berth requires one timed lock. **R** restarts at a checkpoint. Closing or reloading clears the run.
+[Watch the original short film](media/SunMind.mp4) · [Browse the film frames](checks/film.jpg)
 
-For optional science missions, aim the camera toward the center of a nearby world and press **N**. Hold the sightline for two seconds. Earth unlocks overdrive, the Moon improves cooling and the Sun repairs the hull. Each survey earns 250 XP on top of the 1,250 XP for completing the mission.
+</div>
 
-### Continuous flight and performance
+> [!IMPORTANT]
+> **This is a playable preview.** You’ll need a desktop browser with WebGL 2, a keyboard and a mouse. Checkpoints last until you close or reload the tab. The short film predates the campaign.
 
-`universe.js` defines fixed world positions, changing local origins for nearby hardware without changing the inertial state. The two ports beyond Earth are about 15 and 63 game kilometres away. The scale, engine thrust, thermal model and animated power flows are fictional. Local lunar gravity is optional. The planets do not move along real ephemerides. The route diagram is schematic. Guidance uses approach waypoints and braking, with no general obstacle avoidance. The launch dissolves into orbit at T+9 minutes. The four in-engine scenes hold flight physics and return the camera to the ship with its position and velocity preserved.
+## ✨ Features
 
-`sky.js` resolves visible bodies by ray distance. Detailed hardware loads near each port. Distant terrain shares vertices with the close mesh and uses a coarser index buffer. Live textures are compressed copies. High-resolution source textures remain available for captures. The title reports the browser adapter. Open `/?profile` for render size, FPS and GPU draw timing if available. The 30 FPS cap can drop to 24 FPS with adaptive resolution. The 66% threshold is a draw-time budget, independent of system-wide GPU utilization or fan speed.
+| Feature | What you can do |
+| --- | --- |
+| 🚀 Continuous flight | Pilot Collector 07 between Earth, the Moon and the Sun. Set a bearing, burn the engines and coast on your momentum. |
+| 🧭 Open navigation | Choose the order of the three recoveries. Take a detour, resume the mission or explore in free flight. |
+| 🛠️ Salvage and docking | Recover loose hardware, use infrared to release the inverter and time the final docking lock. |
+| 💥 Two-sided damage | Tear through a solar wing or breach a hull. Relative speed, angle and the target material shape the damage and debris. |
+| 🔭 Science surveys | Earn 250 XP per world. Earth unlocks overdrive, the Moon improves cooling and the Sun repairs your hull. |
+| 🎬 Story and sound | Follow four in-engine cutscenes, captioned radio calls and cockpit audio. Toggle narration with `V`. |
+| ☀️ Energy extraction | Watch 64 streams rise into the swarm, then follow the power beam home and reconnect the shelters. |
 
-Design references include [NASA on trajectories](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/), [Epic on camera-relative coordinates](https://dev.epicgames.com/documentation/en-us/unreal-engine/large-world-coordinates-rendering-in-unreal-engine-5) and [Three.js renderer options](https://threejs.org/docs/pages/WebGLRenderer). Windows controls the [per-application graphics preference](https://www.nvidia.com/content/Control-Panel-Help/vLatest/en-us/mergedProjects/3D%20Settings/Setting_the_Preferred_Graphics_Processor.htm).
+<p align="center">
+  <img src="checks/round-15/2-bay.png" width="32%" alt="Earth orbit and the launch bay">
+  <img src="checks/round-15/4-mine.png" width="32%" alt="Industrial equipment on the Moon">
+  <img src="checks/round-15/5-sun.png" width="32%" alt="The collector swarm orbiting the Sun">
+</p>
 
-## Fly
+## ⚙️ How it works
 
-Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL that Vite prints. WebGL 2 is required. Click or press a key to start cockpit audio.
+```mermaid
+flowchart LR
+    A["Launch"] --> B["Recover parts<br/>in any order"]
+    B --> C["Earth orbit<br/>Guidance wheel"]
+    B --> D["Lunar foundry<br/>Heat shield"]
+    B --> E["Solar relay<br/>Power inverter"]
+    C --> F["Fit all three"]
+    D --> F
+    E --> F
+    F --> G["Dock at<br/>Berth 07"]
+    G --> H["Fly home<br/>Restore power"]
+```
+
+1. **Find the parts.** Open the map with `M`. Choose a destination to change your bearing. You keep your position and velocity when you change course.
+2. **Complete the collector.** Slow down near each marker and press `X`. At the solar relay, switch on infrared with `I` and press `X` once in each of two green timing windows.
+3. **Close the gap.** Line up with the empty square in the swarm. Stop within 2 m and time the final lock to start extraction.
+4. **Bring the grid online.** Follow the beam to Earth. Stop within 7 m of the receiver and press `X` to restore power and earn 1,250 XP. You can keep flying after the ending.
+
+> [!NOTE]
+> The launch, assembly, extraction and grid restoration scenes play automatically. You fly every leg between them. Distances and flight times are compressed for a short campaign.
+
+## 🚀 Getting started
+
+Use **Node.js 24**, **npm** and a **WebGL 2** browser. From the `dyson-swarm` directory, run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. Select **Play mission** or press `Enter` to launch. Choose **Free flight** to practice without objectives.
+
+> [!TIP]
+> **First flight?** Press `F` to engage guidance. Watch the closing speed as you approach the marker. Hold `B` to take over and brake. Guidance follows waypoints and can still hit obstacles.
+
+<details>
+<summary><strong>Tests and production build</strong></summary>
+
+```sh
+npm run check
+npm run build
+```
+
+The checks cover flight, mission progression, collision damage and the latest saved render comparisons. The production build goes into `dist/`. Serve it over HTTP.
+
+</details>
+
+## 🎮 Controls
+
+| Input | Action |
+| --- | --- |
+| Drag · `W` · `B` | Steer, thrust and brake. Release thrust to coast. |
+| `T` · `F` | Hold your bearing with manual thrust or toggle automatic guidance. |
+| `M` · `1` / `2` / `3` · `0` | Pause on the mission map, target Earth, Moon or Sun, or resume the mission route. |
+| `X` · `I` | Interact with nearby hardware or switch to infrared. |
+| `N` | Start a survey. Keep the nearby world centered for two seconds. |
+| `R` · `P` | Retry the checkpoint or leave the mission for free flight. After completion, `R` returns to the menu. |
+| `H` · `V` | Show the flight guide or toggle narration. |
+
+<details>
+<summary><strong>Full controls and collision practice</strong></summary>
 
 | Input | Action |
 |---|---|
@@ -42,18 +116,59 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | 1 / 2 / 3 set bearings | Earth orbit / lunar factory / inner swarm |
 | C / I | Toggle nose camera / infrared |
 | O | Toggle the optical link overlay in Earth orbit |
-| U | Hide or restore the instruments |
+| U | Hide or restore instruments in free flight |
 | H | Toggle the flight guide |
 
-Release thrust to coast. Apply opposing thrust to slow down. A brake warning flags nearby obstacles in your path. Impacts at or above 0.65 m/s normal speed break the craft apart. Three seconds later you restart at your flight checkpoint with recovered parts intact. Free flight restarts at the local port. Gentle contact can still slide or settle. The chase camera checks alternate angles near walls. Campaign traffic clears the receiver corridor and the launch stage leaves when extraction begins.  Direct approaches also work with `/?contact=stage`, `graze`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
+Release thrust to coast. Apply opposing thrust to slow down. A brake warning flags nearby obstacles in your path. Impacts at or above 0.65 m/s normal speed break the craft apart. Three seconds later you restart at your flight checkpoint with recovered parts intact. Free flight restarts at the local port. Gentle contact can still slide or settle. The chase camera checks alternate angles near walls. Campaign traffic clears the receiver corridor and the launch stage leaves when extraction begins.
 
-## Contact model
+Practice a collision on the local server with `/?contact=stage`, `graze`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
+
+</details>
+
+## 📁 Project structure
+
+```text
+dyson-swarm/
+├── index.html       Title screen, instruments and mission overlays
+├── src/             Three.js scenes, gameplay, physics and sound
+├── public/          Textures, star maps and voice recordings
+├── scripts/         Tests, render checks and audio tools
+├── checks/          Saved views and comparison reports
+├── media/           Original short film
+├── refs/            Visual references and attribution
+└── docs/            Original project brief
+```
+
+| System | Start here |
+| --- | --- |
+| Flight and navigation | [Flight loop](src/main.js) · [Drone](src/drone.js) · [World coordinates](src/universe.js) |
+| Mission and story | [Objectives](src/expedition.js) · [Cutscenes](src/sequence.js) · [Dialogue](src/lines.json) |
+| Environments | [Earth](src/orbit.js) · [Moon](src/moon.js) · [Sun](src/solar.js) · [Dyson swarm](src/swarm.js) |
+| Collisions | [Contact detection](src/contacts.js) · [Damage](src/damage.js) · [Fracture](src/fracture.js) · [Recoil](src/target.js) |
+| Rendering and audio | [Optics](src/optics.js) · [Performance budget](src/budget.js) · [Sound](src/sound.js) |
+
+<details>
+<summary><strong>Flight model, performance and GPU selection</strong></summary>
+
+`universe.js` defines fixed world positions, changing local origins for nearby hardware without changing the inertial state. The two ports beyond Earth are about 15 and 63 game kilometres away. The scale, engine thrust, thermal model and animated power flows are fictional. Local lunar gravity is optional. The planets do not move along real ephemerides. The route diagram is schematic. Guidance uses approach waypoints and braking, with no general obstacle avoidance. The launch dissolves into orbit at T+9 minutes. The four in-engine scenes hold flight physics and return the camera to the ship with its position and velocity preserved.
+
+`sky.js` resolves visible bodies by ray distance. Detailed hardware loads near each port. Distant terrain shares vertices with the close mesh and uses a coarser index buffer. Live textures are compressed copies. High-resolution source textures remain available for captures. The title reports the browser adapter. Open `/?profile` for render size, FPS and GPU draw timing if available. The 30 FPS cap can drop to 24 FPS with adaptive resolution. The 66% threshold is a draw-time budget, independent of system-wide GPU utilization or fan speed.
+
+Design references include [NASA on trajectories](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/), [Epic on camera-relative coordinates](https://dev.epicgames.com/documentation/en-us/unreal-engine/large-world-coordinates-rendering-in-unreal-engine-5) and [Three.js renderer options](https://threejs.org/docs/pages/WebGLRenderer). Windows controls the [per-application graphics preference](https://www.nvidia.com/content/Control-Panel-Help/vLatest/en-us/mergedProjects/3D%20Settings/Setting_the_Preferred_Graphics_Processor.htm).
+
+</details>
+
+<details>
+<summary><strong>Collision physics and limitations</strong></summary>
 
 `contacts.js` sweeps spheres attached to the drone against oriented boxes in the obstacle’s translating frame. It samples the regolith height field along each path. The response applies restitution, friction and a damped attitude kick. The next collision uses the remaining portion of the frame. During breakup the camera follows the impact in the pre-impact frame of the struck object. Relative speed, angle, effective mass and friction determine the impulse, heating and local tearing. The model uses approximate masses and calibrated material thresholds. Ruptures cut the visible mesh. Free assemblies recoil and spin, and a broken spar can release the outer bays on articulated solar wings. Fixed infrastructure stays anchored. Regolith ejects chips without terrain deformation. Fragments do not cause secondary collisions. Checkpoint recovery restores the intact hardware. Thin antennae, fine pipework and small stones can lack contact shapes. Rotation is sampled per frame. Terrain contacts approximate the rendered mesh. The Sun and planetary backgrounds are sky layers.
 
-Run `node --test scripts/contacts.test.js` for contact tests independently of the image checks.
+Run `node --test scripts/contacts.test.js scripts/damage.test.js scripts/target.test.js` for contact tests independently of the image checks.
 
-## Design
+</details>
+
+<details>
+<summary><strong>Scene design, hardware and optics</strong></summary>
 
 - `src/main.js` controls flight, site selection, capture and the separate sky and foreground rendering passes. The renderer paces animation frames and pauses drawing on static screens.
 - `src/kit.js` supplies material and geometry helpers. `orbit.js`, `moon.js` and `swarm.js` construct each location. `sky.js` shades Earth, the stellar background and the Sun. `drone.js` integrates translation and drives the gas jets. `sound.js` supplies interior Web Audio and original phrases recorded with the Microsoft Zira synthetic voice through `scripts/radio.ps1`. Mission lines live in `src/lines.json` and are rendered with `scripts/voice.ps1`.
@@ -68,7 +183,10 @@ Run `node --test scripts/contacts.test.js` for contact tests independently of th
 - `solar.js` shades the visible solar surface. `swarm.js` masks the far side of the rings behind the disc and renders reflected points on the sky.
 - `optics.js` builds static reflection probes, computes contact shading from depth and diffuses bright highlights before display. The probes cannot reflect nearby moving objects. The depth effect also cannot see objects outside the frame.
 
-## Verification
+</details>
+
+<details>
+<summary><strong>Render checks and film capture</strong></summary>
 
 Run `npm run build` for the static site. For local development use the following paths on the Vite server.
 
@@ -86,7 +204,9 @@ Run `npm run check` after capture. It reads the latest round, measures the solar
 
 To re-encode after the recording page reports completion, run `npm run audio` with Python 3, then `npm run encode` with FFmpeg on PATH. Keep the existing movie under a different name if you want to retain it. The offline mix includes three filtered synthetic radio calls, reactor hum and radiation counter ticks. The supplied film has 20 seconds per site and a 45 Mbps H.264 video stream with AAC audio.
 
-## Credits and references
+</details>
+
+## 🙏 Credits
 
 - [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) by NASA/GSFC Scientific Visualization Studio, Ernie Wright. Gaia data from ESA/Gaia/DPAC. The 4K EXR is served locally.
 - [Solar System Scope](https://www.solarsystemscope.com/textures/) by INOVE. 8K night and cloud textures, 2K Earth day map and original 2K maps under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Remapped and shaded in the scene.
@@ -94,3 +214,5 @@ To re-encode after the recording page reports completion, run `npm run audio` wi
 - Camera and materials studies included Prasenjit’s [Storm Run](https://x.com/prasenx/status/2131815679796052441) and [Jeep Pass](https://x.com/prasenx/status/2131745326801498354).
 - Original procedural models and synthesized audio. Three.js and Vite under MIT. Visual review used [world-taste](https://github.com/starknightt/world-taste) with visible Codex browser captures.
 - [Photo source links](refs/CREDITS.md) and [comparison targets](refs/ANALOGS.md) include NASA, SDO, SOHO and Wikimedia Commons. The study photographs stay local and outside the build and Git history. The original brief is preserved in [docs/prompt.md](docs/prompt.md) and [PROMPT.md](PROMPT.md).
+
+<p align="center"><a href="#sun-mind--last-light">Back to top ↑</a></p>
