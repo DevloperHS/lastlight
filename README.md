@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="checks/round-15/1-orbit.png" alt="A spacecraft above the sunlit edge of Earth" width="800">
+<a href="docs/gameplay/last-light.mp4"><img src="docs/gameplay/preview.webp" alt="Gameplay montage of an Earth orbit pickup, the lunar foundry, a wing collision and Dyson activation" width="736"></a>
 
 # Sun Mind · Last Light
 
@@ -9,14 +9,14 @@
 Recover three missing parts, dock with the Dyson swarm and bring power back to Earth.<br>
 A short spaceflight adventure built with Three.js that runs in your browser.
 
-[Features](#-features) · [How it works](#-how-it-works) · [Getting started](#-getting-started) · [Controls](#-controls) · [Project structure](#-project-structure) · [Credits](#-credits)
+[Screenshots](#-screenshots) · [Features](#-features) · [How it works](#-how-it-works) · [Getting started](#-getting-started) · [Controls](#-controls) · [Project structure](#-project-structure) · [Credits](#-credits)
 
-[Watch the original short film](media/SunMind.mp4) · [Browse the film frames](checks/film.jpg)
+**[Watch the gameplay demo · 50 seconds · MP4 · 14 MB](docs/gameplay/last-light.mp4)**
 
 </div>
 
 > [!IMPORTANT]
-> **This is a playable preview.** You’ll need a desktop browser with WebGL 2, a keyboard and a mouse. Checkpoints last until you close or reload the tab. The short film predates the campaign.
+> **This is a playable preview.** You’ll need a desktop browser with WebGL 2, a keyboard and a mouse. Checkpoints last until you close or reload the tab.
 
 ## ✨ Features
 
@@ -30,11 +30,43 @@ A short spaceflight adventure built with Three.js that runs in your browser.
 | 🎬 Story and sound | Follow four in-engine cutscenes, captioned radio calls and cockpit audio. Toggle narration with `V`. |
 | ☀️ Energy extraction | Watch 64 streams rise into the swarm, then follow the power beam home and reconnect the shelters. |
 
-<p align="center">
-  <img src="checks/round-15/2-bay.png" width="32%" alt="Earth orbit and the launch bay">
-  <img src="checks/round-15/4-mine.png" width="32%" alt="Industrial equipment on the Moon">
-  <img src="checks/round-15/5-sun.png" width="32%" alt="The collector swarm orbiting the Sun">
-</p>
+## 📸 Screenshots
+
+These frames come from the current browser build. The [gameplay demo](docs/gameplay/last-light.mp4) follows a guided campaign run from the first recovery to grid restoration, then shows two separate collision runs. The silent edit shortens travel and keeps the mission HUD and in-game captions visible.
+
+| Time | Gameplay |
+| --- | --- |
+| `0:00` | Recover the wheel, shield and inverter |
+| `0:17` | Approach Berth 07 and time the docking lock |
+| `0:24` | Activate the Dyson sphere and establish the Earth link |
+| `0:33` | Return to the receiver and restore power |
+| `0:41` | Hit a solar wing, then breach the launch stage |
+
+### Recover the missing parts
+
+| Earth orbit · Guidance wheel | Lunar foundry · Heat shield |
+| --- | --- |
+| [![Approaching the guidance wheel beside the launch stage](docs/gameplay/earth.jpg)](docs/gameplay/earth.jpg) | [![Retrieving the shield beside the lunar tanks](docs/gameplay/moon.jpg)](docs/gameplay/moon.jpg) |
+
+| Solar relay · Power inverter | Berth 07 · Final lock |
+| --- | --- |
+| [![Flying toward the inverter with the Sun behind it](docs/gameplay/relay.jpg)](docs/gameplay/relay.jpg) | [![Lining up the collector with the open berth and timing gauge](docs/gameplay/dock.jpg)](docs/gameplay/dock.jpg) |
+
+### Activate the Dyson sphere
+
+[![Energy streams from the Sun into the collector array as the Earth link comes online](docs/gameplay/activation.jpg)](docs/gameplay/activation.jpg)
+
+The final lock starts extraction. Follow the blue beam to the receiver, reconnect the grid and watch the lights return on Earth's night side.
+
+[![Power reaches the Earth receiver as cities light up below](docs/gameplay/earth-link.jpg)](docs/gameplay/earth-link.jpg)
+
+### Collision damage
+
+| Solar wing · 15 m/s | Launch stage · 9 m/s |
+| --- | --- |
+| [![Photovoltaic panels break apart and tumble away](docs/gameplay/wing.jpg)](docs/gameplay/wing.jpg) | [![Metal fragments scatter from a breach in the launch stage](docs/gameplay/breach.jpg)](docs/gameplay/breach.jpg) |
+
+Try these approaches on the local server with `/?contact=wing` and `/?contact=stage`. Brake or steer before contact to see how the impact changes.
 
 ## ⚙️ How it works
 
@@ -134,9 +166,8 @@ dyson-swarm/
 ├── public/          Textures, star maps and voice recordings
 ├── scripts/         Tests, render checks and audio tools
 ├── checks/          Saved views and comparison reports
-├── media/           Original short film
 ├── refs/            Visual references and attribution
-└── docs/            Original project brief
+└── docs/            Gameplay captures and original project brief
 ```
 
 | System | Start here |
@@ -186,7 +217,7 @@ Run `node --test scripts/contacts.test.js scripts/damage.test.js scripts/target.
 </details>
 
 <details>
-<summary><strong>Render checks and film capture</strong></summary>
+<summary><strong>Render checks</strong></summary>
 
 Run `npm run build` for the static site. For local development use the following paths on the Vite server.
 
@@ -194,15 +225,11 @@ Run `npm run build` for the static site. For local development use the following
 |---|---|
 | `/?study=rover` | Hold a 1600×900 inspection shot. Other views include `drone`, `hero`, `stage`, `satellite`, `factory`, `mine`, `rail`, `approach`, `sun` and `transit`. Use a 16∶9 window to see the entire image. |
 | `/?benchmark` | 1920×1080 drawing buffer with a three-second render-loop counter. Hover over the rate for the GPU. |
-| `/?reel` | Preview the film’s camera moves without audio. |
 | `/?hud=0` | Hide flight instruments |
 | `/?round=16` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
 | `/board?round=15` | Show the reviewed stills and locally downloaded references |
-| `/?record` | Render 3,600 frames at 3840×2160, downsample each to 1920×1080 and stream AVC to the local dev server. Requires WebCodecs with H.264 support. |
 
-Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round fifteen](checks/round-15/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
-
-To re-encode after the recording page reports completion, run `npm run audio` with Python 3, then `npm run encode` with FFmpeg on PATH. Keep the existing movie under a different name if you want to retain it. The offline mix includes three filtered synthetic radio calls, reactor hum and radiation counter ticks. The supplied film has 20 seconds per site and a 45 Mbps H.264 video stream with AAC audio.
+Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
 
 </details>
 
