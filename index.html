@@ -103,8 +103,16 @@
           font-size: 11px;
           letter-spacing: 2px;
         }
-        #impact{position:absolute;left:3%;bottom:12%;color:#ffbd7c;letter-spacing:1.6px;text-transform:uppercase;text-shadow:0 1px 5px #000}
-      #alt {
+        #impact {
+          position: absolute;
+          left: 3%;
+          bottom: 12%;
+          color: #ffbd7c;
+          letter-spacing: 1.6px;
+          text-transform: uppercase;
+          text-shadow: 0 1px 5px #000;
+        }
+        #alt {
           display: none;
         }
       }
@@ -159,18 +167,185 @@
           font-size: 9px;
         }
       }
+      #mode {
+        color: #ffc78e;
+        margin-left: auto;
+        text-transform: uppercase;
+      }
+      body.playing nav {
+        display: none;
+      }
+      #objective,
+      #story {
+        position: absolute;
+        background: linear-gradient(105deg, #040911eb, #070b12ce);
+        border-left: 2px solid #f4b575;
+        padding: 17px 20px;
+        line-height: 1.6;
+        letter-spacing: 0.4px;
+        text-shadow: 0 1px 3px black;
+      }
+      #objective {
+        left: 3%;
+        top: 13%;
+        width: min(268px, 37vw);
+        pointer-events: none;
+      }
+      #objective button {
+        pointer-events: auto;
+      }
+      #chapter,
+      #condition,
+      #story small {
+        white-space: pre;
+        color: #ffca91;
+        font-size: 10px;
+        letter-spacing: 1.6px;
+      }
+      h2 {
+        margin: 6px 0;
+        font: 500 22px/1.1 Arial;
+      }
+      #brief,
+      #storyText {
+        font: 14px/1.45 Arial;
+        color: #d3dbe5;
+        margin: 9px 0 15px;
+      }
+      #sync {
+        margin-top: 10px;
+      }
+      #track {
+        position: relative;
+        height: 6px;
+        background: linear-gradient(
+          to right,
+          #454d55 32%,
+          #55bc92 32%,
+          #55bc92 68%,
+          #454d55 68%
+        );
+        margin: 8px 0;
+      }
+      #needle {
+        position: absolute;
+        top: -4px;
+        height: 14px;
+        width: 3px;
+        background: white;
+        box-shadow: 0 0 3px black;
+      }
+      #condition.hot {
+        color: #ff765f;
+      }
+      #objective button,
+      #continue {
+        display: block;
+        text-align: left;
+        font-size: 12px;
+        color: #ffce98;
+        letter-spacing: 0.45px;
+      }
+      #objective button:disabled {
+        color: #bbc4cf;
+        border: none;
+        cursor: default;
+      }
+      #story {
+        left: 50%;
+        top: 46%;
+        transform: translate(-50%, -50%);
+        width: min(340px, 75vw);
+        padding: 30px;
+        box-shadow: 0 0 0 100vmax #02050a88;
+        z-index: 3;
+      }
+      #story h2 {
+        font-size: 30px;
+      }
+      #marker {
+        position: absolute;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        color: #ffb257;
+        filter: drop-shadow(0 1px 2px #000);
+      }
+      #marker.ready {
+        color: #7df1c6;
+      }
+      #marker::before {
+        display: block;
+        content: "";
+        border: 1.5px solid currentColor;
+        transform: rotate(45deg);
+        width: 18px;
+        height: 18px;
+      }
+      #range {
+        position: absolute;
+        top: 32px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        background: #050a13bd;
+        color: white;
+        padding: 4px 7px;
+      }
+      aside {
+        z-index: 4;
+      }
+      @media (max-width: 750px) {
+        #alt {
+          display: none;
+        }
+        #objective {
+          padding: 9px 12px;
+        }
+        #objective h2 {
+          font-size: 17px;
+        }
+        #brief {
+          font-size: 12px;
+        }
+        #condition {
+          white-space: normal;
+        }
+        #chapter {
+          letter-spacing: 0;
+        }
+      }
     </style>
   </head>
   <body>
     <main>
       <header>
         <strong>SUN MIND</strong><span id="alt"></span>
+        <button id="mode" data-key="KeyM">Adventure</button>
         <nav>
           <button data-key="Digit1">01 EARTH</button
           ><button data-key="Digit2">02 MOON</button
           ><button data-key="Digit3">03 SUN</button>
         </nav>
       </header>
+      <div id="marker" hidden><span id="range"></span></div>
+      <section id="objective" hidden>
+        <div id="chapter"></div>
+        <h2 id="task"></h2>
+        <p id="brief"></p>
+        <div id="condition"></div>
+        <button id="assist" data-key="KeyF"></button>
+        <div id="sync" hidden>
+          <div id="track"><div id="needle"></div></div>
+          <span id="pulse"></span>
+        </div>
+        <button id="interact" data-key="KeyX"></button>
+      </section>
+      <section id="story" hidden>
+        <small>LAST LIGHT</small>
+        <h2 id="storyTitle"></h2>
+        <p id="storyText"></p>
+        <button id="continue" data-key="Enter"></button>
+      </section>
       <output id="impact" aria-live="polite"></output>
       <footer>
         <span id="clock"></span><span id="info"></span
@@ -179,10 +354,12 @@
         ><button data-key="KeyH">H FLIGHT GUIDE</button>
       </footer>
       <aside hidden>
-        WASD / ARROWS　 Translate<br />DRAG　 Look around<br />Q E　 Roll<br />SPACE
-        / CTRL　 Rise / descend<br />B　 Hold to brake<br />G　 Lunar gravity compensation<br />T　 Impact approach<br />R　 Reset flight<br />L　 Optical links<br />C　
-        Chase / nose<br />I　 Infrared<br />U　 Toggle instruments<br />H　
-        Close guide
+        M　 Adventure / free flight<br />F　 Target guidance<br />X　
+        Interact<br />ENTER　 Continue<br />WASD / ARROWS　 Translate<br />DRAG　
+        Look around<br />Q E　 Roll<br />SPACE / CTRL　 Rise / descend<br />B　
+        Hold to brake<br />G　 Lunar gravity compensation<br />T　 Impact
+        approach<br />R　 Reset flight<br />L　 Optical links<br />C　 Chase /
+        nose<br />I　 Infrared<br />U　 Toggle instruments<br />H　 Close guide
       </aside>
     </main>
     <div id="fade"></div>

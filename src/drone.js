@@ -51,7 +51,7 @@ export function drone() {
       rollRate = 0;
       for (const j of jets) j.life = 0;
     },
-    step(dt, keys, cam, nose, site, world) {
+    step(dt, keys, cam, nose, site, world, steering) {
       this.impact = null;
       cooldown -= dt;
       const k = (...names) => Number(names.some((n) => keys.has(n)));
@@ -83,6 +83,14 @@ export function drone() {
         .clone()
         .applyQuaternion(rotation)
         .multiplyScalar(site === 2 ? 80 : 5);
+      if (steering) {
+        accel.copy(steering);
+        if (accel.lengthSq() > 0.004)
+          axis
+            .copy(accel)
+            .applyQuaternion(rotation.clone().invert())
+            .normalize();
+      }
       if (keys.has("KeyB") && dt > 0) {
         accel
           .copy(vel)

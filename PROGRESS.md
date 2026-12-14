@@ -42,3 +42,7 @@ The recording finished in 96 seconds. FFprobe verified 3,600 H.264 frames at 192
 ## Interactive collision physics
 
 Added moving and static contact volumes across three sites, swept drone contacts, terrain landing, braking, switchable lunar compensation, cockpit feedback, chase-camera retraction and repeatable approaches. In the Codex browser the stage, solar wing, moving rover, passing collector and ground all registered impacts. Seven automated tests cover thin surfaces, deflection, moving contacts, teleport resets, camera obstruction, coasting and landing. The earlier film is a scripted camera flight and does not demonstrate the interactive contact model.
+
+## Round 11 — Last Light
+
+The default flight is now a four-leg recovery mission with optional guidance, impact damage, thermal failure and retries. Three specialists handled surface shading, coronal structure and finite solar projection. Captured the six reference views in Codex. The solar edge ratio was 0.323 and neither solar control showed star leakage. Completed the full revised mission including two timed infrared pulses, transmission and restart in Codex. The guided run took 52 seconds. All 23 checks and the production build passed with the existing bundle-size advisory. The earlier movie remains as a separate showcase.

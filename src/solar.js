@@ -4,25 +4,33 @@ export const solar = /* glsl */ `
    // The gap to the second nearest upwelling traces the dark downflow lanes.
    if(footprint>1.25)return 0.;
    vec2 base=floor(p),f=fract(p),best=vec2(9.);
+   float heat=0.;
    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
      vec2 k=vec2(float(x),float(y));
      vec2 seed=vec2(hash(base+k),hash(base+k+17.31));
-     vec2 delta=k+.5+.38*sin(6.283*seed+time*.075)-f;
+     vec2 delta=k+.5+.41*sin(6.283*seed+time*vec2(.139,.084))-f;
      float v=dot(delta,delta);
+     if(v<best.x)heat=seed.x;
      best=vec2(min(best.x,v),min(best.y,max(best.x,v)));
    }
-   float lane=smoothstep(.0,.26,best.y-best.x);
-   return (lane-.67)*(1.-smoothstep(.36,1.25,footprint));
+   float lane=smoothstep(.01,.245,best.y-best.x);
+   float cap=lane*(.83+.31*heat-.15*best.x);
+   return (cap-.68)*(1.-smoothstep(.29,1.25,footprint));
  }
 
  float sunspot(vec2 p,float radius,float width){
    float r=length(p);
    float aa=width*.65/radius;
    float rho=r/radius;
-   float fibrils=noise(p/max(.0001,r)*13.);
-   float core=1.-smoothstep(.29-aa,.53+aa,rho);
-   float penumbra=1.-smoothstep(.81-aa,1.06+aa,rho+.24*(fibrils-.5));
-   return .45*core+(.24+.13*fibrils)*penumbra;
+   if(rho>1.27+aa)return 0.;
+   vec2 ray=p/max(.00001,r);
+   float edge=noise(ray*4.7+radius*219.);
+   // The penumbral filaments curve along their local radial direction.
+   vec2 radial=ray+vec2(ray.y,-ray.x)*(.16*rho+.043*edge);
+   float fibrils=mix(.5,noise(radial*23.),1.-smoothstep(.025,.23,aa));
+   float core=1.-smoothstep(.33-aa,.49+aa,rho+.20*(edge-.5));
+   float penumbra=1.-smoothstep(.84-aa,1.05+aa,rho+.19*(edge-.5)+.23*(fibrils-.5));
+   return (.54*core+(.194+.225*fibrils)*penumbra)/(1.+aa*aa*.7);
  }
 
  // Bipolar regions have one coherent leading spot and a dispersed trailing group.
@@ -40,40 +48,44 @@ export const solar = /* glsl */ `
    return max(depth,sunspot(p-vec2(.081,.011),.004,pixel));
  }
 
- vec3 photosphere(vec2 q,float mu,float pixel){
-   // Tilt the rotation axis and foreshorten the surface toward the limb.
-   vec2 uv=mat2(.98058,.19612,-.19612,.98058)*q;
-   vec2 p=uv*(2./(1.+mu));
-   p.x-=.0016*time*(1.-.22*uv.y*uv.y);
-   float footprint=pixel/max(.23,mu);
-   vec2 flow=vec2(noise(p*43.+time*.014),noise(p*57.-time*.019))-.5;
-   vec2 s=p+.006*flow;
-   float fine=convection(s*237.,footprint*237.);
-   float cells=noise(s*149.-flow.y);
-   float mottling=.62*cells+.38*noise(s*39.+flow.x);
-   float a,b,c;
-   float spots=activeRegion(p-vec2(-.42,.26),pixel,mottling,a);
-   spots=max(spots,activeRegion((p-vec2(.32,-.24))*vec2(1.66,-1.25),pixel*1.45,mottling,b));
-   spots=max(spots,activeRegion((p-vec2(.99,.38))*vec2(-1.23,1.9),pixel*1.6,mottling,c));
-   float brightness=.99+.105*fine+.116*(mottling-.5)+.023*flow.x;
-   brightness+=(a+b+c)*(.052+.26*(1.-mu));
-   return vec3(1.,.996,.979)*(.30+.70*mu)*brightness*(1.-spots);
+ // Three scales of convection fade separately as the optical footprint
+ // expands. A distant disc keeps the large cells without crawling speckles.
+ vec2 solarCells(vec2 p,float footprint){
+   vec2 flow=vec2(noise(p*37.+time*.017),noise(p*61.-time*.022))-.5;
+   vec2 s=mat2(.8,.6,-.6,.8)*p+.008*flow;
+   float fine=convection(s*516.,footprint*516.);
+   float coarse=convection((s+.001*flow)*132.,footprint*132.);
+   float grains=(noise(s*241.-flow.y)-.5)*(1.-smoothstep(.55,1.65,footprint*241.));
+   float mottling=.64*noise(s*88.+flow.x)+.36*noise(s*32.+flow.y);
+   float detail=.19*fine+.082*coarse+.135*grains+.125*(mottling-.5);
+   return vec2(detail+.037*flow.x,mottling);
  }
 
- vec3 corona(vec2 n,float h){
-   // Streamers bend gradually toward the equator. Sample a continuous
-   // direction field to avoid an angular seam in the west limb.
-   vec2 pole=vec2(.19612,.98058);
-   float lat=dot(n,pole);
-   float belt=exp(-3.6*lat*lat);
-   vec2 tangent=vec2(-n.y,n.x);
-   float sweep=.33*lat*dot(tangent,pole)+.12*(noise(n*6.)-.5);
-   vec2 field=n+tangent*sweep*h/(.52+h);
-   float fan=noise(field*8.+h*.61);
-   float veil=noise(field*32.+fan*1.15+h*1.6);
-   float strands=noise(field*129.+veil*1.7+h*3.);
-   float stream=(.28+.72*belt)*fan*(.19+.62*veil+.19*strands);
-   float halo=.138*exp(-h*74.)+.051*exp(-h*12.);
-   return vec3(.96,.978,1.)*(halo+.189*stream*exp(-h*3.9));
+ vec3 photosphere(vec2 q,float mu,float pixel){
+   // Carry each surface feature on the sphere as the observer changes sides.
+   // Faster equatorial rotation is time-compressed with the orbital motion.
+   vec2 xy=mat2(.98058,.19612,-.19612,.98058)*q;
+   float lat=asin(clamp(xy.y,-1.,1.));
+   float turn=.0036*time*(1.-.21*xy.y*xy.y);
+   float lon=atan(xy.x,solarNormal.z+1.e-7)-turn;
+   const float tau=6.2831853;
+   vec2 p=vec2(mod(lon+3.14159265,tau)-3.14159265,lat);
+   float footprint=pixel/max(.17,mu);
+   vec2 field=solarCells(p,footprint);
+   // Blend charts at the antimeridian, well away from the active regions.
+   if(p.x>2.93)field=mix(field,solarCells(p-vec2(tau,0.),footprint),smoothstep(2.93,3.14159,p.x));
+   float a,b,c,d,e;
+   float spots=activeRegion(p-vec2(-.42,.26),footprint,field.y,a);
+   spots=max(spots,activeRegion((p-vec2(.32,-.24))*vec2(1.66,-1.25),footprint*1.45,field.y,b));
+   spots=max(spots,activeRegion((p-vec2(1.17,.38))*vec2(-1.23,1.9),footprint*1.6,field.y,c));
+   spots=max(spots,activeRegion((p-vec2(2.31,-.33))*vec2(-.93,1.17),footprint,field.y,d));
+   spots=max(spots,activeRegion((p-vec2(-2.19,.18))*vec2(1.29,1.6),footprint*1.4,field.y,e));
+   float limb=1.-mu;
+   float contrast=(1.-smoothstep(1.36,1.57,abs(lat)))*(.5+.5*mu);
+   float brightness=.968+contrast*field.x;
+   // Bright magnetic faculae are most conspicuous near the limb.
+   brightness+=(a+b+c+d+e)*(.073+.39*limb*limb);
+   vec3 white=vec3(1.,.996,.98)-vec3(0.,.009,.034)*limb*limb;
+   return white*(.30+.70*mu)*brightness*(1.-spots);
  }
 `;

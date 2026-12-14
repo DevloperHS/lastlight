@@ -1,3 +1,4 @@
+import { expedition } from "./expedition";
 import { contacts } from "./contacts";
 import { ground } from "./regolith";
 import { study } from "./study";
@@ -98,11 +99,7 @@ let site = 0,
   prev = performance.now(),
   drag = false;
 const keys = new Set(),
-  names = [
-    "700 KM  /  TERMINATOR",
-    "LUNAR SURFACE",
-    "0.20 AU  /  HELIOCENTRIC",
-  ];
+  names = ["700 KM  /  TERMINATOR", "LUNAR SURFACE", "INNER SWARM"];
 const views = [
   [
     [0, 1, 0],
@@ -165,8 +162,12 @@ function render(dt, clean = false, mask = false) {
   const halfDiagonal = Math.atan(
     Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(cam.aspect, 1),
   );
+  const solarDirection = V(0, 0, -3000).sub(cam.position);
+  const solarAngle = Math.asin(Math.min(1, 958.2 / solarDirection.length()));
   const bright =
-    -front.z >= Math.cos(halfDiagonal + 0.33) ||
+    (site === 2
+      ? front.angleTo(solarDirection) <= halfDiagonal + solarAngle
+      : -front.z >= Math.cos(halfDiagonal + 0.33)) ||
     pilot.craft.visible ||
     (site === 1 && front.y < 0.42);
   lens.begin();
@@ -213,12 +214,34 @@ function approachFlight(name) {
     pilot.reset();
   } else view(0);
 }
+const mission = expedition(
+  scenes,
+  pilot,
+  (id) => {
+    pilot.assist = true;
+    if (ir) {
+      ir = false;
+      radiator.emissive.set(0);
+    }
+    t = 0;
+    view(id * 2);
+    $("#fade").style.opacity = 1;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => ($("#fade").style.opacity = 0)),
+    );
+  },
+  () => ir,
+);
 function action(key) {
+  if (mission.action(key)) return;
+  if (mission.paused && key !== "KeyH") return;
+  if (mission.active && key === "KeyU") return;
   if (key === "KeyT") approachFlight(["stage", "rover", "transit"][site]);
 
   if (/^Digit[1-3]$/.test(key)) {
     $("#fade").style.opacity = 1;
     setTimeout(() => {
+      if (mission.active) return;
       view((Number(key.at(-1)) - 1) * 2);
       t = 0;
       $("#fade").style.opacity = 0;
@@ -258,7 +281,7 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointerup = () => (drag = false);
 canvas.onpointermove = (e) => {
-  if (drag)
+  if (drag && !mission.paused)
     pilot.aim.multiply(
       new T.Quaternion().setFromEuler(
         new T.Euler(-e.movementY * 0.003, -e.movementX * 0.003, 0, "YXZ"),
@@ -302,11 +325,33 @@ function tick(now) {
   }
   const dt = Math.max(0, Math.min(0.1, (now - prev) * 0.001));
   prev = now;
+  if (mission.paused) {
+    schedule();
+    return;
+  }
   t += dt;
   const active = scenes[site];
   active.update(t, link);
   active.world ??= contacts(active.scene, site === 1 ? ground : null);
-  const thrust = pilot.step(dt, keys, cam, nose, site, active.world);
+  const thrust = pilot.step(
+    dt,
+    keys,
+    cam,
+    nose,
+    site,
+    active.world,
+    mission.steer(keys),
+  );
+  mission.tick(dt, cam);
+  if (
+    !mission.active &&
+    site === 2 &&
+    pilot.pos.distanceTo(V(0, 0, -3000)) < 963
+  ) {
+    view(4);
+    notice = 3;
+    $("#impact").textContent = "THERMAL LIMIT  /  DRONE RESET";
+  }
   if (pilot.impact) {
     notice = 1.65;
     $("#impact").textContent =
@@ -398,7 +443,14 @@ if (params.has("study")) {
     render(0, true);
   });
 } else {
-  approachFlight(params.get("contact"));
+  if (
+    !params.has("contact") &&
+    !bench &&
+    !params.has("free") &&
+    !params.has("hud")
+  )
+    mission.begin(0);
+  else approachFlight(params.get("contact"));
   if (bench) size(1920, 1080);
   else {
     size();

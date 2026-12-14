@@ -1,6 +1,7 @@
 import { T, V, group, put } from "./kit";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rings, angle, orbit } from "./physics";
+import { solarGeometry } from "./sky";
 
 // Mask 0 is a photovoltaic blanket, 1 a bright equipment mount, 2 a radiator.
 // Keep the gaps between blankets open even on the instanced orbital shells.
@@ -83,8 +84,8 @@ function collector(near) {
 }
 
 // Evaluate reflections at each bus, with a different polished facet clocking
-// on each vehicle. The optical disc in the sky pass is at infinity. Clip the
-// far side of each orbit to that same disc as the camera translates.
+// on each vehicle. The sky is drawn without depth so each fragment checks
+// its own line of sight to the moving limb.
 const material = new T.ShaderMaterial({
   uniforms: { screenSize: { value: new T.Vector2() } },
   vertexShader: /* glsl */ `
@@ -94,14 +95,13 @@ const material = new T.ShaderMaterial({
     varying vec3 ray;
     varying vec3 spot;
     varying vec3 radiance;
-    varying float depthFromSun;
+    ${solarGeometry}
     void main(){
       mat4 body=modelMatrix*instanceMatrix;
       vec3 centre=body[3].xyz;
       vec3 world=(body*vec4(position,1.)).xyz;
       ray=world-cameraPosition;
-      depthFromSun=world.z+3000.;
-      vec3 l=normalize(vec3(0.,0.,-3000.)-centre);
+      vec3 l=normalize(starCentre-centre);
       vec3 view=normalize(cameraPosition-centre);
       vec3 n=normalize(mat3(body)*normal);
       vec3 mount=normalize(mat3(body)*vec3(cos(clocking),sin(clocking),.85));
@@ -118,6 +118,8 @@ const material = new T.ShaderMaterial({
       if(finish>2.5){
         spot=vec3(position.xy,1.);
         gl_Position=projectionMatrix*viewMatrix*vec4(centre,1.);
+        vec2 offset=position.xy*.0043*gl_Position.w/projectionMatrix[1][1];
+        ray=centre-cameraPosition+vec3(offset,0.)*mat3(viewMatrix);
         gl_Position.xy+=position.xy*vec2(screenSize.y/screenSize.x,1.)*.0043*gl_Position.w;
         gl_Position.z-=.000005*gl_Position.w;
         radiance=vec3(.87,.93,1.)*(.16+.33*phase+flash);
@@ -128,15 +130,18 @@ const material = new T.ShaderMaterial({
     varying vec3 ray;
     varying vec3 spot;
     varying vec3 radiance;
-    varying float depthFromSun;
+    ${solarGeometry}
     void main(){
-      bool onDisc=length(ray.xy)<-.337*ray.z;
+      vec3 centre=(starCentre-cameraPosition)/starRadius;
+      vec2 hit=solarRay(normalize(ray),centre);
+      bool onDisc=hit.x>0. && hit.y<1.;
+      if(dot(centre,centre)<=1.) discard;
+      if(onDisc && length(ray)>starRadius*(hit.x-sqrt(max(0.,1.-hit.y)))) discard;
       if(spot.z>.5){
         if(onDisc) discard;
         gl_FragColor=vec4(radiance*exp(-3.1*dot(spot.xy,spot.xy)),1.);
         return;
       }
-      if(onDisc && depthFromSun<0.) discard;
       gl_FragColor=vec4(onDisc?vec3(.00017):radiance,1.);
     }
   `,

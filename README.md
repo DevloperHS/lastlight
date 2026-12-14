@@ -4,6 +4,14 @@
 
 Pilot an inspection drone through a speculative solar-powered computing network. [Play the 60-second film](media/SunMind.mp4) or [see the film frames](checks/film.jpg).
 
+## Last Light
+
+The default mode is a four-leg adventure. Pick up the recorder, collect a shield on the Moon, recover the relay memory and transmit it from the outer beacon. Transfers between sites are cuts. The two solar legs share the same flight space. A strike can cost hull integrity. Wait too long near the Sun and the heat shield fails. A failed solar return restarts at the inbound solar checkpoint. Progress lasts for the current session. The linked film predates the adventure and the revised Sun.
+
+Use **F** to toggle optional guidance. Manual thrust overrides it. **X** operates the highlighted device once the drone is close and slow enough. At the damaged relay press **I** for infrared, then press **X** in the green window on two successive sweeps. Misses add eight heat points. **Enter** accepts transfers and retries. **R** retries the sector. **M** leaves the adventure for free flight or starts a new run. Open `/?free` for the original site selector.
+
+The solar sphere is rendered with a ray intersection in the sky pass and masked against the same geometry in the collector pass. Its scale and the heat model are compressed for play. Surface detail, magnetic loops and rotation are procedural. The HUD reports distance to the interaction position, offset from the body.
+
 ## Fly
 
 Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL that Vite prints. WebGL 2 is required. Click or press a key to start cockpit audio.
@@ -16,9 +24,9 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | Q / E | Roll |
 | B | Hold for counterthrust until stopped |
 | G | Toggle lunar gravity compensation. HOVER cancels gravity, LUNAR G enables 1.62 m/s² downward acceleration. |
-| T | Begin a steerable impact approach at this site |
+| T in free flight | Begin a steerable impact approach at this site |
 | R | Return to the current site and stop |
-| 1 / 2 / 3 | Earth orbit / lunar factory / inner swarm |
+| 1 / 2 / 3 in free flight | Earth orbit / lunar factory / inner swarm |
 | C / I | Toggle nose camera / infrared |
 | L | Toggle the optical link overlay in Earth orbit |
 | U | Hide or restore the instruments |
@@ -57,11 +65,11 @@ Run `npm run build` for the static site. For local development use the following
 | `/?benchmark` | 1920×1080 drawing buffer with a three-second render-loop counter. Hover over the rate for the GPU. |
 | `/?reel` | Preview the film’s camera moves without audio. |
 | `/?hud=0` | Hide flight instruments |
-| `/?round=11` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
-| `/board?round=10` | Show the reviewed stills and locally downloaded references |
+| `/?round=12` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
+| `/board?round=11` | Show the reviewed stills and locally downloaded references |
 | `/?record` | Render 3,600 frames at 3840×2160, downsample each to 1920×1080 and stream AVC to the local dev server. Requires WebCodecs with H.264 support. |
 
-Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round ten](checks/round-10/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
+Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round eleven](checks/round-11/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
 
 To re-encode after the recording page reports completion, run `npm run audio` with Python 3, then `npm run encode` with FFmpeg on PATH. Keep the existing movie under a different name if you want to retain it. The offline mix includes three filtered synthetic radio calls, reactor hum and radiation counter ticks. The supplied film has 20 seconds per site and a 45 Mbps H.264 video stream with AAC audio.
 

@@ -1,6 +1,19 @@
 import { T, V } from "./kit";
 import { solar } from "./solar";
+import { corona } from "./corona";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
+
+// Both rendering passes use the same ray test in the swarm's local frame.
+// Result components are the forward distance and squared impact parameter,
+// both expressed in radii. The latter stays accurate near tangency.
+export const solarGeometry = /* glsl */ `
+ const vec3 starCentre=vec3(0.,0.,-3000.);
+ const float starRadius=958.2;
+ vec2 solarRay(vec3 d,vec3 centre){
+   vec3 perpendicular=cross(d,centre);
+   return vec2(dot(d,centre),dot(perpendicular,perpendicular));
+ }
+`;
 export async function sky() {
   const scene = new T.Scene();
   const textures = await Promise.all(
@@ -48,7 +61,10 @@ export async function sky() {
  vec2 uvSphere(vec3 n){return vec2(.5+atan(n.z,n.x)/6.283185,.5+asin(clamp(n.y,-1.,1.))/3.14159);}
  float hash(vec2 a){vec3 b=fract(a.xyx*.1031);b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
  float noise(vec2 a){vec2 f=fract(a);a=floor(a);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
+ ${solarGeometry}
+ vec3 solarNormal;
  ${solar}
+ ${corona}
  void main(){
  vec3 d=normalize(basis*vec3(p*extent,-1.));
  vec3 col=vec3(0.);
@@ -104,14 +120,23 @@ export async function sky() {
  col+=air*(moon?.22:1.);
  }
  }
- if(site>1.5 && d.z<0.){
- vec2 q=d.xy/max(.001,-d.z)/.337;
- float r=length(q);
- float pixel=length(fwidth(q))*.7071;
- if(r<1.){
- col=photosphere(q,sqrt(1.-r*r),pixel);
- }else if(r<3.){
- col+=corona(q/r,r-1.);
+ if(site>1.5){
+ vec3 centre=(starCentre-cameraPosition)/starRadius;
+ vec2 hit=solarRay(d,centre);
+ float pixel=.7071*sqrt(dot(dFdx(d),dFdx(d))+dot(dFdy(d),dFdy(d)));
+ if(dot(centre,centre)<=1.){
+   col=vec3(1.,.996,.979);
+ }else if(hit.x>0. && hit.y<1.){
+   float mu=sqrt(1.-hit.y);
+   float distanceToSurface=hit.x-mu;
+   solarNormal=normalize(d*distanceToSurface-centre);
+   col=photosphere(solarNormal.xy,mu,pixel*distanceToSurface);
+ }else if(hit.x>0. && hit.y<9.){
+   vec3 axis=normalize(centre);
+   vec3 pole=abs(axis.y)<.999?vec3(0.,1.,0.):vec3(0.,0.,1.);
+   vec3 right=normalize(cross(axis,pole));
+   vec3 up=cross(right,axis);
+   col+=corona(normalize(vec2(dot(d,right),dot(d,up))),sqrt(hit.y)-1.);
  }
  if(ir)col*=.24;
  }
