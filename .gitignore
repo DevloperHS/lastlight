@@ -1,0 +1,9 @@
+node_modules/
+.world-taste/
+refs/*.urls
+refs/*.html
+refs/*.jpg
+dist/
+media/*.h264
+media/*.wav
+media/sun-mind.mp4

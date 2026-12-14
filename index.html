@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sun Mind · Flight</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #020307;
+        color: white;
+        font:
+          11px Consolas,
+          monospace;
+        letter-spacing: 1.2px;
+        margin: 0;
+        overflow: hidden;
+      }
+      canvas {
+        width: 100vw;
+        height: 100vh;
+        object-fit: contain;
+        display: block;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 3%;
+        right: 3%;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        text-shadow: 0 2px 6px black;
+      }
+      header {
+        top: 4%;
+      }
+      footer {
+        bottom: 4%;
+      }
+      strong {
+        font: 600 14px Arial;
+        letter-spacing: 4px;
+      }
+      nav {
+        margin-left: auto;
+        display: flex;
+        gap: 12px;
+      }
+      button {
+        font: inherit;
+        color: #c5cbd5;
+        letter-spacing: 1px;
+        cursor: pointer;
+        border: none;
+        background: none;
+        padding: 9px 3px;
+        border-bottom: 1px solid #ffffff38;
+      }
+      button.active,
+      button:hover {
+        border-color: #ffc581;
+        color: #ffd297;
+      }
+      b {
+        color: #ffc489;
+      }
+      #info {
+        margin-right: auto;
+      }
+      #fade {
+        position: absolute;
+        inset: 0;
+        background: black;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s;
+      }
+      aside {
+        position: absolute;
+        bottom: 12%;
+        right: 3%;
+        line-height: 2;
+        background: #070a10df;
+        padding: 18px;
+      }
+      @media (max-width: 720px) {
+        header,
+        footer {
+          gap: 6px;
+          font-size: 9px;
+        }
+        nav {
+          gap: 5px;
+        }
+        strong {
+          font-size: 11px;
+          letter-spacing: 2px;
+        }
+        #alt {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>SUN MIND</strong><span id="alt"></span>
+        <nav>
+          <button data-key="Digit1">01 EARTH</button
+          ><button data-key="Digit2">02 MOON</button
+          ><button data-key="Digit3">03 SUN</button>
+        </nav>
+      </header>
+      <footer>
+        <span id="info"></span><button data-key="KeyC">C CAMERA</button
+        ><button data-key="KeyI">I IR</button
+        ><button data-key="KeyH">H FLIGHT GUIDE</button>
+      </footer>
+      <aside hidden>
+        WASD / ARROWS　 Translate<br />DRAG　 Look around<br />Q E　 Roll<br />SPACE
+        / CTRL　 Rise / descend<br />R　 Reset flight<br />L　 Optical links<br />C　
+        Chase / nose<br />I　 Infrared<br />H　 Close guide
+      </aside>
+    </main>
+    <div id="fade"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

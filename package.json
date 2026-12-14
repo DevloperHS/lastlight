@@ -1,0 +1,21 @@
+{
+  "name": "dyson-swarm",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "check": "node scripts/check.js",
+    "build": "vite build",
+    "audio": "python scripts/audio.py",
+    "encode": "ffmpeg -r 60 -i media/flight.h264 -i media/inside.wav -c:v libx264 -preset veryfast -b:v 45M -minrate 45M -maxrate 45M -bufsize 90M -x264-params nal-hrd=cbr -pix_fmt yuv420p -c:a aac -movflags +faststart media/SunMind.mp4"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "pngjs": "^7.0.0",
+    "three": "^0.187.0",
+    "vite": "^8.4.3"
+  }
+}
