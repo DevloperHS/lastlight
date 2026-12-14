@@ -1,3 +1,5 @@
+import { study } from "./study";
+import { optics, reflectionProbe } from "./optics";
 import { direct } from "./director";
 import { T, V, radiator } from "./kit";
 import { sky } from "./sky";
@@ -12,17 +14,21 @@ const params = new URLSearchParams(location.search),
   movie = params.has("record");
 const $ = (s) => document.querySelector(s);
 const renderer = new T.WebGLRenderer({
-  antialias: true,
+  antialias: false,
   powerPreference: "high-performance",
-  preserveDrawingBuffer: !!round,
+  preserveDrawingBuffer: !!round || params.has("study"),
 });
 renderer.autoClear = false;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.BasicShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 const canvas = renderer.domElement;
 document.body.prepend(canvas);
 const cam = new T.PerspectiveCamera(52, 1, 0.15, 260000),
   pilot = drone();
+const surfacesReady = new Promise((resolve) => {
+  T.DefaultLoadingManager.onLoad = resolve;
+});
+const skyLoading = sky();
 const scenes = [earth, moon, swarm].map((build, i) => {
   const scene = new T.Scene(),
     sun = new T.DirectionalLight(0xfff6e9, i === 2 ? 0.2 : 3.7);
@@ -35,24 +41,52 @@ const scenes = [earth, moon, swarm].map((build, i) => {
   );
   if (i === 0) sun.color.set(0xffe1be);
   sun.castShadow = i !== 2;
+  if (i !== 2) {
+    sun.target.position.set(...(i === 0 ? [0, 0, -69] : [-16, 0, -42]));
+    sun.position.add(sun.target.position);
+    scene.add(sun.target);
+  }
+  const extent = i === 0 ? 78 : 108;
+  sun.shadow.radius = 1.2;
   Object.assign(sun.shadow.camera, {
-    left: -110,
-    right: 110,
-    top: 110,
-    bottom: -110,
+    left: -extent,
+    right: extent,
+    top: extent,
+    bottom: -extent,
     near: 0.1,
     far: 360,
   });
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.00017;
-  sun.shadow.normalBias = 0.045;
+  sun.shadow.mapSize.set(3072, 3072);
+  sun.shadow.bias = -0.000095;
+  sun.shadow.normalBias = 0.012;
   scene.add(
     sun,
-    new T.HemisphereLight(0xdce8ff, 0x98a6bd, [0.21, 0.095, 0.09][i]),
+    new T.HemisphereLight(0xdce8ff, 0x98a6bd, [0.135, 0.046, 0.09][i]),
   );
-  return { scene, update: build(scene) };
+  return { scene, sun, update: build(scene) };
 });
-const backdrop = await sky();
+// Millimetre-scale self-shadowing on the moving instrument package.
+const vehicle = new T.Scene(),
+  localKey = new T.DirectionalLight(),
+  bounce = new T.HemisphereLight(0xb7cde8, 0xb1c0d3, 0.11);
+vehicle.add(pilot.craft, localKey, localKey.target, bounce);
+localKey.castShadow = true;
+localKey.shadow.mapSize.set(1024, 1024);
+Object.assign(localKey.shadow.camera, {
+  left: -1.7,
+  right: 1.7,
+  bottom: -1.7,
+  top: 1.7,
+  near: 0.1,
+  far: 12,
+});
+localKey.shadow.normalBias = 0.0018;
+localKey.shadow.bias = -0.000045;
+const backdrop = await skyLoading;
+await surfacesReady;
+const lens = optics(renderer, movie);
+for (const site of [0, 1])
+  reflectionProbe(renderer, backdrop, scenes[site].scene, site);
 let site = 0,
   t = 0,
   nose = false,
@@ -102,7 +136,7 @@ function view(i, u = 0) {
   pilot.rotation.copy(cam.quaternion);
   pilot.vel.setScalar(0);
   pilot.reset();
-  scenes[site].scene.add(pilot.craft);
+
   $("#alt").textContent = names[site];
   document
     .querySelectorAll("nav button")
@@ -129,10 +163,27 @@ function render(dt, clean = false, mask = false) {
     -front.z >= Math.cos(halfDiagonal + 0.33) ||
     pilot.craft.visible ||
     (site === 1 && front.y < 0.42);
+  lens.begin();
   renderer.clear();
   backdrop(renderer, cam, site, t, ir, bright || mask, dt);
   renderer.clearDepth();
   renderer.render(scene, cam);
+  if (pilot.craft.visible) {
+    const { sun } = scenes[site];
+    vehicle.environment = scene.environment;
+    vehicle.environmentIntensity = scene.environmentIntensity;
+    bounce.intensity = site === 0 ? 0.17 : 0.082;
+    localKey.color.copy(sun.color);
+    localKey.intensity = sun.intensity;
+    localKey.target.position.copy(pilot.pos);
+    localKey.position
+      .copy(sun.position)
+      .sub(sun.target.position)
+      .setLength(6)
+      .add(pilot.pos);
+    renderer.render(vehicle, cam);
+  }
+  lens.end(cam, site);
 }
 function action(key) {
   if (/^Digit[1-3]$/.test(key)) {
@@ -237,7 +288,18 @@ function tick(now) {
 }
 $("main").hidden =
   !!round || movie || params.has("reel") || params.get("hud") === "0";
-if (round) {
+if (params.has("study")) {
+  $("main").hidden = true;
+  const name = params.get("study");
+  size(1600, 900);
+  const setup = study(name, cam, pilot, scenes);
+  site = setup.site;
+  t = setup.seconds;
+  function show() {
+    render(0, name !== "drone");
+  }
+  show();
+} else if (round) {
   size(1280, 720);
   await backdrop.ready;
   for (let i = 0; i < 6; i++) {

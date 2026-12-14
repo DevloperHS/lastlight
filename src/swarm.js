@@ -1,78 +1,181 @@
-import { T, V, group, put, batch, basic } from "./kit";
+import { T, V, group, put } from "./kit";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rings, angle, orbit } from "./physics";
-export function swarm(scene) {
-  const layers = rings.map(([r, tilt], j) => {
-    const g = group(scene, 0, 0, -3000);
-    const count = 179 + j * 37;
-    const objects = [];
-    for (const [w, h, z] of [
-      [21, 3.75, 0],
-      [2.36, 8.67, 1],
-    ]) {
-      const b = batch(
-        g,
-        new T.BoxGeometry(w, h, 2),
-        basic(0xffffff),
-        count,
-        (o, i) => {
-          const phase = (i / count) * Math.PI * 2;
-          o.position.set(...orbit(r, tilt, phase)).multiplyScalar(1190);
-          o.rotation.set(0.1, 0.2, tilt + 0.27);
-        },
-      );
-      b.castShadow = false;
-      objects.push(b);
-    }
-    return { objects, r, tilt, count };
-  });
-  const tmp = new T.Object3D(),
-    color = new T.Color();
-  const close = group(scene);
-  const black = basic(0x050505);
-  function part(x, y, w, h, depth = 1) {
-    put(close, new T.Mesh(new T.BoxGeometry(w, h, depth), black), x, y, 0);
+
+// Mask 0 is a photovoltaic blanket, 1 a bright equipment mount, 2 a radiator.
+// Keep the gaps between blankets open even on the instanced orbital shells.
+function collector(near) {
+  const sections = [];
+  function plate(x, y, z, w, h, d, mask = 1, twist = 0) {
+    const g = new T.BoxGeometry(w, h, d).rotateZ(twist).translate(x, y, z);
+    g.setAttribute(
+      "finish",
+      new T.BufferAttribute(
+        new Float32Array(g.attributes.position.count).fill(mask),
+        1,
+      ),
+    );
+    sections.push(g);
   }
-  for (const side of [-1, 1]) {
-    part(19 * side, 0, 34, 0.29);
-    for (let i = 0; i < 6; i++) part(side * (5.6 + i * 5.41), 0, 5.08, 7.16);
-    part(0, side * 6.28, 3.6, 7.14);
-    part(0, side * 10.1, 5, 0.33);
-    part(side * 3.3, 3.9, 0.13, 7.3);
-  }
-  part(0, 0, 6.1, 6.3, 4);
-  close.rotation.z = -0.31;
-  return (t) => {
-    close.position.set(-197 + 92 * (t % 20), 39 - 20 * (t % 20), -930);
-    for (const { objects, r, tilt, count } of layers) {
-      for (let i = 0; i < count; i++) {
-        const f = angle(r, t) + (i / count) * Math.PI * 2;
-        tmp.position.set(...orbit(r, tilt, f)).multiplyScalar(1190);
-        tmp.rotation.set(
-          0.11 + 0.47 * Math.sin(i * 3.81 + f),
-          0.28 + 0.59 * Math.cos(f * 2 + i * 0.9),
-          tilt + 0.18 + 0.22 * Math.sin(f + i * 0.36),
-        );
-        const size = 0.94 + 0.23 * Math.sin(i * 65.27);
-        tmp.scale.setScalar(size);
-        tmp.updateMatrix();
-        const inSun =
-          Math.hypot(tmp.position.x, tmp.position.y) <
-          (3000 - tmp.position.z) * 0.337;
-        color.setScalar(
-          inSun
-            ? 0.00035
-            : 0.105 +
-                3.8 *
-                  Math.pow(Math.abs(Math.sin(f * 4 + t * 0.32 + i * 2)), 156),
-        );
-        for (const b of objects) {
-          b.setMatrixAt(i, tmp.matrix);
-          b.setColorAt(i, color);
+  plate(0, 0, 0, 4.5, 5.8, 4.2);
+  plate(0.46, 0.17, 1.8, 2.85, 3.96, 1.73);
+  const n = near ? 8 : 3;
+  const step = 32 / n;
+  for (const s of [-1, 1]) {
+    plate(18 * s, 0, 0, 32, 0.32, 0.37);
+    for (let i = 0; i < n; i++) {
+      const x = s * (2.65 + (i + 0.5) * step);
+      plate(x, 0, -0.35, step - (near ? 0.26 : 0.78), 6.48, 0.12, 0);
+      if (near) {
+        for (const edge of [-1, 1]) {
+          plate(x, edge * 3.25, -0.35, step - 0.22, 0.11, 0.21);
+          plate(x + edge * (step / 2 - 0.18), 0, -0.35, 0.095, 6.4, 0.22);
         }
+        plate(x + 0.5 * step, 0, 0, 0.53, 0.76, 0.41);
       }
-      for (const b of objects) {
-        b.instanceMatrix.needsUpdate = b.instanceColor.needsUpdate = true;
+    }
+    plate(0.45 * s, s * 6.4, 0, 1.37, 7.1, 3.1, 2);
+    plate(0.45 * s, s * 9.8, 0, 2.64, 0.36, 3.3, 2);
+    if (near) {
+      plate(2.54 * s, 0.49, 0, 0.65, 2.1, 2.52);
+      plate(1.72 * s, 6.8 * s, 0.4, 0.18, 7.3, 0.15);
+      plate(1.22 * s, 10.58 * s, 0.4, 2.13, 0.26, 0.3);
+      plate(0, s * 4.4, 0.21, 0.16, 4.38, 0.18, 1, -0.73);
+      for (let k = 0; k < 4; k++) {
+        plate(0.46 * s, (3.5 + k * 1.65) * s, 0.1, 1.71, 0.14, 3.42);
       }
+    }
+  }
+  if (near) {
+    plate(-2.28, 5.82, 0.3, 0.14, 7.9, 0.14);
+    plate(-2.28, 9.6, 0.3, 1.19, 0.88, 0.87);
+    plate(-2.28, 10.48, 0.3, 2.4, 0.18, 1.7);
+    plate(0.35, -11.7, 0, 0.12, 4.7, 0.15);
+    plate(0.35, -13.3, 0, 2.9, 0.13, 0.15);
+  }
+  if (!near) {
+    const g = new T.PlaneGeometry(2, 2);
+    g.setAttribute(
+      "finish",
+      new T.BufferAttribute(new Float32Array(4).fill(3), 1),
+    );
+    sections.push(g);
+  }
+  return mergeGeometries(sections);
+}
+
+// Evaluate reflections at each bus, with a different polished facet clocking
+// on each vehicle. The optical disc in the sky pass is at infinity. Clip the
+// far side of each orbit to that same disc as the camera translates.
+const material = new T.ShaderMaterial({
+  uniforms: { screenSize: { value: new T.Vector2() } },
+  vertexShader: /* glsl */ `
+    uniform vec2 screenSize;
+    attribute float finish;
+    attribute float clocking;
+    varying vec3 ray;
+    varying vec3 spot;
+    varying vec3 radiance;
+    varying float depthFromSun;
+    void main(){
+      mat4 body=modelMatrix*instanceMatrix;
+      vec3 centre=body[3].xyz;
+      vec3 world=(body*vec4(position,1.)).xyz;
+      ray=world-cameraPosition;
+      depthFromSun=world.z+3000.;
+      vec3 l=normalize(vec3(0.,0.,-3000.)-centre);
+      vec3 view=normalize(cameraPosition-centre);
+      vec3 n=normalize(mat3(body)*normal);
+      vec3 mount=normalize(mat3(body)*vec3(cos(clocking),sin(clocking),.85));
+      float alignment=max(0.,dot(reflect(-l,mount),view));
+      float phase=.5+.5*dot(view,l);
+      float lit=max(0.,dot(n,l));
+      float flash=pow(alignment,125.)*6.;
+      vec3 metal=vec3(.98,.94,.85)*(.041+.135*lit+flash);
+      vec3 film=vec3(.31,.44,.72)*(.012+.052*lit);
+      vec3 cooling=vec3(.86,.9,.92)*(.058+.25*lit);
+      radiance=(finish<.5?film:(finish<1.5?metal:cooling))*(.22+.78*phase);
+      spot=vec3(0.);
+      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      if(finish>2.5){
+        spot=vec3(position.xy,1.);
+        gl_Position=projectionMatrix*viewMatrix*vec4(centre,1.);
+        gl_Position.xy+=position.xy*vec2(screenSize.y/screenSize.x,1.)*.0043*gl_Position.w;
+        gl_Position.z-=.000005*gl_Position.w;
+        radiance=vec3(.87,.93,1.)*(.16+.33*phase+flash);
+      }
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    varying vec3 ray;
+    varying vec3 spot;
+    varying vec3 radiance;
+    varying float depthFromSun;
+    void main(){
+      bool onDisc=length(ray.xy)<-.337*ray.z;
+      if(spot.z>.5){
+        if(onDisc) discard;
+        gl_FragColor=vec4(radiance*exp(-3.1*dot(spot.xy,spot.xy)),1.);
+        return;
+      }
+      if(onDisc && depthFromSun<0.) discard;
+      gl_FragColor=vec4(onDisc?vec3(.00017):radiance,1.);
+    }
+  `,
+});
+
+function fleet(parent, geometry, count) {
+  const clock = new Float32Array(count);
+  for (let i = 0; i < count; i++) clock[i] = i * 2.399963;
+  geometry.setAttribute("clocking", new T.InstancedBufferAttribute(clock, 1));
+  const mesh = put(parent, new T.InstancedMesh(geometry, material, count));
+  mesh.frustumCulled = false;
+  mesh.onBeforeRender = (renderer) =>
+    renderer.getDrawingBufferSize(material.uniforms.screenSize.value);
+  return mesh;
+}
+
+export function swarm(scene) {
+  const centre = group(scene, 0, 0, -3000);
+  const shells = rings.map(([r, tilt], j) => {
+    const count = 179 + j * 37;
+    const mesh = fleet(centre, collector(false), count);
+    return { r, tilt, count, mesh };
+  });
+  const close = fleet(scene, collector(true), 1);
+  const body = new T.Object3D(),
+    tangent = V(),
+    normal = V(),
+    north = V();
+  return (t) => {
+    body.position.set(-197 + 92 * (t % 20), 39 - 20 * (t % 20), -930);
+    body.rotation.set(0.14, -0.18, -0.31 + 0.014 * Math.sin(0.8 * t));
+    body.scale.setScalar(1);
+    body.updateMatrix();
+    close.setMatrixAt(0, body.matrix);
+    close.instanceMatrix.needsUpdate = true;
+    for (const { r, tilt, mesh, count } of shells) {
+      const offset = angle(r, t);
+      north
+        .set(...orbit(1, tilt, 0))
+        .cross(V(...orbit(1, tilt, Math.PI / 2)))
+        .normalize();
+      for (let i = 0; i < count; i++) {
+        // Fixed slot offsets within each orbital plane preserve the period.
+        const seed = i * 137.51 + r * 8;
+        const f = offset + ((i + 0.14 * Math.sin(seed)) * 2 * Math.PI) / count;
+        body.position.set(...orbit(r, tilt, f)).multiplyScalar(1190);
+        normal.copy(body.position).normalize().negate();
+        tangent.crossVectors(north, normal);
+        body.matrix.makeBasis(tangent, north, normal);
+        body.quaternion.setFromRotationMatrix(body.matrix);
+        body.rotateZ(0.16 * Math.sin(seed * 3.9) + 0.07 * Math.cos(f + seed));
+        body.rotateY(0.063 * Math.sin(seed + f));
+        body.scale.setScalar(0.268 + 0.043 * Math.sin(seed * 7.7));
+        body.updateMatrix();
+        mesh.setMatrixAt(i, body.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
     }
   };
 }

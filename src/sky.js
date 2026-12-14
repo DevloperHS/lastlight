@@ -1,4 +1,5 @@
 import { T, V } from "./kit";
+import { solar } from "./solar";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 export async function sky() {
   const scene = new T.Scene();
@@ -15,6 +16,7 @@ export async function sky() {
     site: 0,
     time: 0,
     ir: false,
+    probe: false,
     stars: new T.Texture(),
     gain: 0,
     day: textures[0],
@@ -42,10 +44,11 @@ export async function sky() {
  uniform vec2 extent;
  uniform sampler2D day,clouds,night,stars;
  uniform float time,gain,site;
- uniform bool ir;
+ uniform bool ir,probe;
  vec2 uvSphere(vec3 n){return vec2(.5+atan(n.z,n.x)/6.283185,.5+asin(clamp(n.y,-1.,1.))/3.14159);}
  float hash(vec2 a){vec3 b=fract(a.xyx*.1031);b+=dot(b,b.yzx+33.33);return fract((b.x+b.y)*b.z);}
  float noise(vec2 a){vec2 f=fract(a);a=floor(a);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
+ ${solar}
  void main(){
  vec3 d=normalize(basis*vec3(p*extent,-1.));
  vec3 col=vec3(0.);
@@ -101,48 +104,49 @@ export async function sky() {
  col+=air*(moon?.22:1.);
  }
  }
- if(site>1.5){
+ if(site>1.5 && d.z<0.){
  vec2 q=d.xy/max(.001,-d.z)/.337;
  float r=length(q);
+ float pixel=length(fwidth(q))*.7071;
  if(r<1.){
- float mu=sqrt(1.-r*r);
- vec2 s=q*(1.+.3*(1.-mu))*237.;
- float g=noise(s+time*.37+noise(s*.34-time*.17))*.65+noise(s*2.-time*.5)*.35;
- vec2 spotUV=q+vec2(.002*time,.0);
- float spots=0.;
- for(int i=0;i<12;i++){
- float id=float(i);
- vec2 center=vec2(.38*sin(id*4.8)+.03,.22*cos(id*7.9));
- center+=i<6?vec2(-.21,.19):vec2(.27,-.32);
- vec2 offset=(spotUV-center)*vec2(.93,1.34);
- float radius=.003+.014*hash(vec2(id,7.));
- float d=length(offset)/radius+.7*(g-.5);
- spots+=.69*(1.-smoothstep(.38,.82,d))+.31*(1.-smoothstep(.48,1.76,d));
- }
- float lanes=noise(s*.24+noise(s*.07)+time*.06);
- g=mix(g,lanes,.17);
- col=vec3(1.,.996,.979)*(.30+.70*mu)*(.887+.204*g-.76*spots);
- }else{
- float a=atan(q.y,q.x);
- float bend=a+.23*pow(r-1.,.92)*sin(a*7.);
- float ray=noise(vec2(bend*245.,r*2.))*.24+noise(vec2(bend*17.+r*.8,r*2.))*.76;
- ray*=.36+.94*pow(abs(cos(a+.61)),4.);
- ray+=.25*noise(q*15.)*exp(-9.*(r-1.));
- col+=vec3(.88,.93,1.)*(.215*exp(-(r-1.)*33.)+.28*ray*ray*exp(-(r-1.)*3.2));
+ col=photosphere(q,sqrt(1.-r*r),pixel);
+ }else if(r<3.){
+ col+=corona(q/r,r-1.);
  }
  if(ir)col*=.24;
  }
- gl_FragColor=vec4(col,1.);
+ col=max(col,vec3(0.));
+ vec3 lin=sRGBTransferEOTF(vec4(col,1.)).rgb;
+ if(probe){
+   if(site<.5){
+     vec3 limb=normalize(vec3(-.115,-.026,-1.));
+     lin+=vec3(1.,.72,.42)*6.*exp(-length(d-limb)*28.);
+     lin+=vec3(.24,.34,.52)*pow(max(0.,dot(d,normalize(vec3(.255,-.893,-.445)))),2.);
+   }else{
+     lin=mix(lin,vec3(.24,.228,.21),smoothstep(-.02,.08,-d.y));
+   }
+ }
+ gl_FragColor=vec4(lin,1.);
  }`,
     }),
   );
   plane.frustumCulled = false;
   scene.add(plane);
-  const paint = (renderer, camera, site, time, ir, bright, dt) => {
+  const paint = (
+    renderer,
+    camera,
+    site,
+    time,
+    ir,
+    bright,
+    dt,
+    probe = false,
+  ) => {
     const a = Math.tan((camera.fov * Math.PI) / 360);
     camera.updateMatrixWorld();
     u.basis.setFromMatrix4(camera.matrixWorld);
     u.extent.set(a * camera.aspect, a);
+    uniforms.probe.value = probe;
     uniforms.time.value = time;
     uniforms.site.value = site;
     uniforms.ir.value = ir;

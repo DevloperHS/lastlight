@@ -96,9 +96,9 @@ export function drone() {
           (nose
             ? V(0, 0.1, -0.82)
             : V(
-                1.21 + 0.25 * Math.sin(clock * 0.22),
-                2.52 + 0.085 * Math.sin(clock * 0.39),
-                7.75,
+                2.04 + 0.25 * Math.sin(clock * 0.22),
+                2.27 + 0.085 * Math.sin(clock * 0.39),
+                7.21,
               )
           ).applyQuaternion(nose ? rotation : follow),
         );

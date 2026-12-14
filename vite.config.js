@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import fs from "node:fs";
 import { defineConfig } from "vite";
 export default defineConfig({
@@ -14,7 +15,7 @@ export default defineConfig({
             );
             const list = [
               "refs",
-              ...(/^\d+$/.test(n) ? ["checks/round-" + n] : []),
+              ...(/^\d+$/.test(n) && existsSync("checks/round-" + n) ? ["checks/round-" + n] : []),
             ].reverse();
             res.setHeader("Content-Type", "text/html");
             return res.end(
@@ -47,7 +48,7 @@ export default defineConfig({
                   .join(""),
             );
           }
-          const shot = path.match(/^\/capture\/(\d)\/([a-z0-9-]+)\.png$/);
+          const shot = path.match(/^\/capture\/(\d+)\/([a-z0-9-]+)\.png$/);
           if (
             req.method !== "POST" ||
             (!shot && !["/movie", "/audio"].includes(path))

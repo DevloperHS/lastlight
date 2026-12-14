@@ -1,4 +1,4 @@
-![Release over the terminator](checks/round-6/1-orbit.png)
+![Release over the terminator](checks/round-10/1-orbit.png)
 
 # Sun Mind
 
@@ -31,20 +31,28 @@ Release thrust to coast. Apply opposing thrust to slow down. The drone does not 
 - `src/physics.js` drives a 2,000 m rail with 201 coils and a 2,420 m/s exit velocity. The free trajectory uses constant local lunar gravity. Three tilted orbital shells have distinct radii with time compressed for the camera.
 - The planetary backgrounds and orbital sightlines use artistic scale compression. Earth lights and surface geography share spherical coordinates. The nearby stage, unfolding sequence, rover and launches loop. The solar corona is a screen-space approximation. Exposure and thermal colors are illustrative. The terrain, hulls and machinery are procedural, with cleaner surfaces and more regular shapes than the photographs.
 
+### Hardware and optics
+
+- `satellite.js` articulates sixteen photovoltaic bays and their supports. `orbit.js` uses instancing for the receding array. `hull.js` generates welded steel courses and the tiled side. The inspection craft has a separate shadow pass to resolve the small antenna and cable shadows.
+- `rover.js` samples ground height at the wheels and emits ballistic dust. `factory.js` builds the fabrication halls. `rail.js` separates nearby structural detail from repeated distant supports.
+- `solar.js` shades the visible solar surface. `swarm.js` masks the far side of the rings behind the disc and renders reflected points on the sky.
+- `optics.js` builds static reflection probes, computes contact shading from depth and diffuses bright highlights before display. The probes cannot reflect nearby moving objects. The depth effect also cannot see objects outside the frame.
+
 ## Verification
 
 Run `npm run build` for the static site. For local development use the following paths on the Vite server.
 
 | Path | Purpose |
 |---|---|
+| `/?study=rover` | Hold a 1600×900 inspection shot. Other views include `drone`, `hero`, `stage`, `satellite`, `factory`, `mine`, `rail`, `approach`, `sun` and `transit`. Use a 16∶9 window to see the entire image. |
 | `/?benchmark` | 1920×1080 drawing buffer with a three-second render-loop counter. Hover over the rate for the GPU. |
 | `/?reel` | Preview the film’s camera moves without audio. |
 | `/?hud=0` | Hide flight instruments |
-| `/?round=7` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
-| `/board?round=6` | Show the reviewed stills and locally downloaded references |
+| `/?round=11` | Save the six fixed views and two star-disabled controls in a fresh numbered folder. Reusing a number replaces that round. |
+| `/board?round=10` | Show the reviewed stills and locally downloaded references |
 | `/?record` | Render 3,600 frames at 3840×2160, downsample each to 1920×1080 and stream AVC to the local dev server. Requires WebCodecs with H.264 support. |
 
-Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round six](checks/round-6/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
+Run `npm run check` after capture. It reads the latest round, measures the solar limb, compares both solar shots with star-free controls and tests orbital radii, periods, rail kinematics, coil timing and free flight. See [round ten](checks/round-10/numbers.md), [the launch strip](checks/launch.jpg) and [the review log](PROGRESS.md). The checks do not assess photorealism or display presentation rate.
 
 To re-encode after the recording page reports completion, run `npm run audio` with Python 3, then `npm run encode` with FFmpeg on PATH. Keep the existing movie under a different name if you want to retain it. The offline mix includes three filtered synthetic radio calls, reactor hum and radiation counter ticks. The supplied film has 20 seconds per site and a 45 Mbps H.264 video stream with AAC audio.
 

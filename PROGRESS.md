@@ -20,3 +20,21 @@ Six revised frames captured in Codex. Numerical checks passed with limb brightne
 
 ## Revised film and verification
 Moved the rover track and camera out of deep rail shadow and refreshed the six stills. Production build passed with a Vite chunk-size advisory. All numeric checks passed. The live final tab showed no console errors and the short warmed render-loop samples were 70.2, 73.7 and 67 fps on AMD Radeon 780M at 1080p. Initial loads and transitions were slower. RTX 4060 performance is unverified. Confirmed 3600 H.264 frames, 1920x1080 at 60 fps for 60 seconds, video bitrate 45,077,785 bps and 60 seconds of AAC audio. Reviewed the exported contact sheet in Codex.
+
+## Round 7 — hardware and lighting
+
+Three parallel specialists per group rebuilt the craft, hull and folding satellite, then the terrain, rover and plant, then the rail, Sun and swarm. Added linear HDR compositing, depth-based contact darkening, local reflection probes and separate drone shadows. Measured all 13 checks successfully. Live inspection showed a missing-ground frame while surface maps loaded and an overly bright train behind the payload bay.
+
+## Round 8 — movement and composition
+
+Waited for texture readiness, changed the array orientation and orbital tangent, offset the chase view and added far-side solar occultation. All checks passed. Three single-subject reviewers flagged two major issues. The boulders were smooth and pale against the Apollo reference and the off-disc swarm glints had become too faint. The stage reviewer flagged a minor uniform highlight along the steel courses. The 1080p chase render loop on Radeon 780M sampled 91.5 fps over Earth, 52.8 over the Moon and 63 at the Sun. These are short samples during development. Neither sustained display rate nor RTX 4060 performance was measured.
+
+## Round 9 — surface detail
+
+Subdivided and textured larger rock fragments, clustered rubble and darkened rock bases. Added broader steel ripples and small projected reflections to the distant swarm. All checks passed. Inspection of the rover view revealed a green cast in the rock texture. Glints still faded too far at small sizes.
+
+## Round 10 — final comparisons
+
+Converted rock reflectance to grayscale and increased the angular footprint of the glints. Fixed capture routing and numeric round ordering for two-digit rounds. All 13 checks passed including an edge-to-centre ratio of 0.325 and zero differing pixels in both star controls. Build passed with a bundle-size advisory. Reviewed the six-view layout and the lunar recording in the Codex browser. Distant mountains remain soft, assembly surfaces look unusually clean in close-up and light probes are static.
+
+The recording finished in 96 seconds. FFprobe verified 3,600 H.264 frames at 1920×1080, 60 fps, 45,079,700 bps and 60 seconds each of video and AAC audio. Reviewed the exported frame sheet and launch strip in Codex and returned to live flight with no console errors.

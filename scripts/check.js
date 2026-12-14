@@ -16,7 +16,7 @@ const dir =
   fs
     .readdirSync("checks")
     .filter((s) => /^round-\d+$/.test(s))
-    .sort()
+    .sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)))
     .at(-1);
 const lines = ["# Flight checks", ""];
 function test(name, pass, n) {
