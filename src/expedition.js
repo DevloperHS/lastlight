@@ -80,6 +80,7 @@ export function temperature(heat, range, dt) {
 }
 function receiver(scene) {
   const o = group(scene, ...legs[4][3]);
+  o.userData.recoil = [3.2, 3.2, 3.2];
   // Compact beam terminal. The annular beacon is also the approach sight.
   box(o, dark, 0, 0, 0, 1.7, 1.7, 1.6);
   box(o, gold, 0, 0, 0.72, 1.84, 1.84, 0.24);

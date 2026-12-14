@@ -18,7 +18,8 @@ const vertexShader = `
     vec2 axis = speed > .001 ? projected / speed : vec2(1.,0.);
     float spark = step(0., emission.w);
     float size = emission.z * mix(.5 + 1.65 * t, 1. - .6 * t, spark);
-    float tail = spark * speed * min(.014, max(0., age));
+    // Keep debris passing beside the lens from streaking across the view.
+    float tail = spark * min(max(0.,-center.z)*.055, speed * min(.014, max(0., age)));
     p = position.xy * 2.;
     center.xy += axis * (p.x * size + (p.x-1.) * tail)
                + vec2(-axis.y,axis.x) * p.y * size;
@@ -162,7 +163,8 @@ export function createBreakup(scene) {
     });
     shards.instanceMatrix.needsUpdate = true;
   }
-  function start(position, velocity, normal) {
+  function start(position, velocity, normal, severity = 0.5) {
+    root.scale.setScalar(0.52 + 0.58 * Math.sqrt(severity));
     origin.copy(position);
     drift.copy(velocity).clampLength(0, 0.87);
     if (normal) outward.copy(normal);

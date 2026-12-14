@@ -156,8 +156,9 @@ function fleet(parent, { geometry, shapes }, count, colliders) {
   mesh.onBeforeRender = (renderer) =>
     renderer.getDrawingBufferSize(material.uniforms.screenSize.value);
   // Standalone transform proxies follow the same matrices as the GPU.
-  const proxies = Array.from({ length: count }, () => {
+  const proxies = Array.from({ length: count }, (_, index) => {
     const object = new T.Object3D();
+    object.userData.instance = { mesh, index };
     object.matrixAutoUpdate = object.matrixWorldAutoUpdate = false;
     for (const { label, bounds } of shapes) {
       colliders.push({

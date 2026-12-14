@@ -306,6 +306,7 @@ function chassis() {
 
 export function serviceRover(scene, soil) {
   const rover = group(scene, route, 0, 0);
+  rover.userData.recoil = [4, 3, 6];
   const body = chassis();
   rover.add(body);
   const solid = (object, center, half) =>

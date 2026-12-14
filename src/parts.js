@@ -176,6 +176,11 @@ export function part(scene, index, position) {
     mesh(root, mergeGeometries(pieces), material);
   root.position.copy(position);
   root.visible = false;
+  root.userData.recoil = [
+    [1.86, 1.86, 0.54],
+    [3, 2.1, 0.62],
+    [8, 4.6, 2.8],
+  ][index];
   root.name = ["Guidance wheel", "Heat shield", "Inverter"][index];
   (scene.userData.colliders ??= []).push({
     object: root,

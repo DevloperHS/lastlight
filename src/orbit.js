@@ -6,6 +6,7 @@ import { arrayContacts, stageContacts } from "./orbitContacts";
 function stage(p) {
   const o = group(p, -24, 2, -66);
   o.rotation.set(-0.24, 0.17, -0.34);
+  o.userData.recoil = [9, 50, 9];
   const steel = stainless();
   skinStage(o, steel);
   stageContacts(p.userData.colliders, o);
@@ -83,7 +84,10 @@ export function earth(scene) {
   // Transition to a single sheet near the subpixel limit.
   const tmp = new T.Object3D();
   function row(geometry, material, first, end, register = false) {
-    const b = put(traffic, new T.InstancedMesh(geometry, material, end - first));
+    const b = put(
+      traffic,
+      new T.InstancedMesh(geometry, material, end - first),
+    );
     for (let i = first; i < end; i++) {
       tmp.position.copy(positions[i]);
       tmp.rotation.set(

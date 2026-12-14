@@ -226,6 +226,7 @@ function repeat(parent, template, n) {
   });
 }
 export function satellite(parent, colliders = []) {
+  parent.userData.recoil = [68, 24, 2.5];
   models ??= { core: computer(), panel: wingBay(), fin: heatExchanger() };
   parent.add(models.core.clone());
   const wings = repeat(parent, models.panel, 16);
@@ -241,6 +242,7 @@ export function satellite(parent, colliders = []) {
   // rendered instance, so even partially folded arrays move with their hinges.
   const frames = Array.from({ length: 22 }, (_, i) => {
     const frame = new T.Object3D();
+    if (i < 16) frame.userData.bay = i;
     frame.matrixAutoUpdate = false;
     parent.add(frame);
     if (i < 16) contact(colliders, frame, "Solar wing", V(), V(2, 3.41, 0.056));

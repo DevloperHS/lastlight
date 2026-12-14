@@ -1,3 +1,5 @@
+import { scrapes } from "./target.js";
+import { impactDamage } from "./damage.js";
 import { crashSequence } from "./crash.js";
 import { payload } from "./payload.js";
 import {
@@ -120,6 +122,7 @@ const scenes = [earth, moon, swarm].map((build, i) => {
 const vehicle = new T.Scene(),
   localKey = new T.DirectionalLight(),
   bounce = new T.HemisphereLight(0xb7cde8, 0xb1c0d3, 0.11);
+const grazes = scrapes();
 const crash = crashSequence(vehicle, pilot, cam, $("#crashDetail"));
 vehicle.add(pilot.craft, localKey, localKey.target, bounce);
 localKey.castShadow = true;
@@ -298,6 +301,7 @@ function approachFlight(name) {
   // Repeatable approaches use the ordinary flight loop and remain steerable.
   const approach = {
     stage: [0, [-24, 0, -39], [-24, 0, -66], 9],
+    graze: [0, [-39, 0, -49], [-18.4, 0, -66], 9],
     wing: [0, [47, -7, -92], [47, -7, -132], 15],
     rover: [1, [-14.5, 1.65, 24], [-14.5, 1.65, 0], 7],
     ground: [1, [-9, 9, 24], [-9, 6, 0], 0],
@@ -382,6 +386,7 @@ const mission = expedition(
   {
     camera: adjustCamera,
     flush() {
+      grazes.clear();
       keys.clear();
       drag = false;
       orbiting = false;
@@ -610,6 +615,7 @@ function tick(now) {
     const active = scenes[site];
     active.load();
     active.update(t, link);
+    grazes.update(dt);
     active.world ??= contacts(active.scene, site === 1 ? ground : null);
     pilot.speedLimit = seamless ? (mission.boost ? 5900 : 4300) : Infinity;
     const far =
@@ -633,6 +639,10 @@ function tick(now) {
       mission.steer(keys),
     );
     if (seamless) contactBodies(pilot, site);
+    if (pilot.impact?.relative) {
+      const hit = pilot.impact;
+      hit.damage = impactDamage(hit, pilot.carrying);
+    }
     if (
       !offline &&
       !bench &&
@@ -642,11 +652,12 @@ function tick(now) {
       mission.breakup();
       $("#impact").textContent = "";
       notice = 0;
-      crash.start(pilot.impact, cameraWorld);
+      crash.start(pilot.impact, cameraWorld, active.scene);
       crash.step(0);
       render(dt);
       return;
     }
+    if (pilot.impact?.damage) grazes.strike(active.scene, pilot.impact, pilot);
     mission.tick(dt, cam);
     if (
       !seamless &&

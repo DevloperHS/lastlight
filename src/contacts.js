@@ -188,7 +188,7 @@ export function contacts(scene, height) {
               next.f < hit.f ||
               (next.f === hit.f && next.depth > hit.depth))
           )
-            hit = { ...next, offset };
+            hit = { ...next, offset, r };
         }
         if (!hit) {
           pos.add(d);
@@ -219,15 +219,25 @@ export function contacts(scene, height) {
           .add(tangent)
           .addScaledVector(n, speed * restitution);
         if (!body && speed < 0.65 && n.y > 0.85) support = n;
-        if (!impact || speed > impact.speed)
+        if (!impact || speed > impact.speed) {
+          // Move the impact point into the rendered (end-of-step) target
+          // frame. At orbital speeds even half a frame can be several metres.
+          const position = pos
+            .clone()
+            .addScaledVector(surface, (1 - elapsed) * dt);
           impact = {
+            object: body?.object,
+            point: position.clone().add(hit.offset).addScaledVector(n, -hit.r),
+            relative,
+            surface,
             speed,
             normal: n.clone(),
-            position: pos.clone(),
-            velocity: relative.add(surface),
+            position,
+            velocity: relative.clone().add(surface),
             label: hit.label,
             torque: hit.offset.cross(n),
           };
+        }
       }
       vel.addScaledVector(accel, dt * 0.5);
       if (
