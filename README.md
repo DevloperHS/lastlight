@@ -1,5 +1,7 @@
 <div align="center">
 
+**[▶ Play Last Light in your browser](https://lastlight-alpha.vercel.app/)**
+
 <a href="docs/gameplay/last-light.mp4"><img src="docs/gameplay/preview.webp" alt="Gameplay montage of an Earth orbit pickup, the lunar foundry, a wing collision and Dyson activation" width="736"></a>
 
 # Sun Mind · Last Light

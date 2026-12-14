@@ -1,6 +1,22 @@
 import { T, V } from "./kit";
 import { solar, solarTexture } from "./solar";
 import { corona } from "./corona";
+import { streamMap } from "./planet-maps.js";
+import day from "./preview/day.webp?inline";
+import clouds from "./preview/cloud8-lite.webp?inline";
+import night from "./preview/night8-lite.webp?inline";
+import moon from "./preview/moon.webp?inline";
+
+function progressiveMap(preview, name) {
+  const texture = new T.Texture();
+  streamMap(preview, "/" + name + ".jpg", image => {
+    // WebGL allocates immutable storage for each image size.
+    if (texture.image) texture.dispose();
+    texture.image = image;
+    texture.needsUpdate = true;
+  });
+  return texture;
+}
 
 // Both rendering passes use the same ray test in the swarm's local frame.
 // Result components are the forward distance and squared impact parameter,
@@ -15,12 +31,15 @@ export const solarGeometry = /* glsl */ `
 `;
 export async function sky(full = false) {
   const scene = new T.Scene();
-  const textures = await Promise.all(
-    (full
-      ? ["day", "cloud8", "night8"]
-      : ["day", "cloud8-lite", "night8-lite"]
-    ).map((n) => new T.TextureLoader().loadAsync("/" + n + ".jpg")),
-  );
+  const textures = full
+    ? await Promise.all(["day", "cloud8", "night8"].map(
+        n => new T.TextureLoader().loadAsync("/" + n + ".jpg"),
+      ))
+    : [
+        progressiveMap(day, "day"),
+        progressiveMap(clouds, "cloud8-lite"),
+        progressiveMap(night, "night8-lite"),
+      ];
   textures.forEach((t) => {
     t.wrapS = T.RepeatWrapping;
     t.anisotropy = 4;
@@ -277,7 +296,7 @@ export async function sky(full = false) {
   paint.space = (earth, moon, sun) => {
     bodies = earth ? { earth, moon, sun } : null;
     if (bodies && !rock) {
-      rock = new T.TextureLoader().load("/moon.jpg");
+      rock = full ? new T.TextureLoader().load("/moon.jpg") : progressiveMap(moon, "moon");
       rock.wrapS = T.RepeatWrapping;
       rock.anisotropy = 4;
       uniforms.lunarRock.value = rock;

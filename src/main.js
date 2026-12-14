@@ -41,7 +41,10 @@ const params = new URLSearchParams(location.search),
   round = params.get("round"),
   movie = params.has("record");
 const $ = (s) => document.querySelector(s);
+const surface = document.createElement("canvas");
+document.body.prepend(surface);
 const renderer = new T.WebGLRenderer({
+  canvas: surface,
   antialias: false,
   powerPreference: "high-performance",
   preserveDrawingBuffer: !!round || params.has("study"),
@@ -50,7 +53,6 @@ renderer.autoClear = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const canvas = renderer.domElement;
-document.body.prepend(canvas);
 const cam = new T.PerspectiveCamera(52, 1, 0.15, 260000),
   pilot = drone();
 const offline = !!round || movie || params.has("reel") || params.has("study");
@@ -796,6 +798,8 @@ if (params.has("study")) {
     !params.has("hud")
   ) {
     mission.title();
+    $("#sandbox").disabled = false;
+    window.dispatchEvent(new Event("flight-ready"));
     setTimeout(() => {
       if (mission.paused && first) {
         scenes[0].load();

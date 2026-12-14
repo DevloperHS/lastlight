@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sun Mind · Flight</title>
+    <title>Last Light · Sun Mind</title>
     <style>
       * {
         box-sizing: border-box;
@@ -316,7 +316,7 @@
       }
     </style>
     <link rel="stylesheet" href="/src/game.css" />
-    <link rel="preload" href="/orbit.webp" as="image" />
+    <link rel="preload" href="/orbit.webp" as="image" fetchpriority="high" />
   </head>
   <body>
     <section id="titleScreen" hidden>
@@ -328,15 +328,64 @@
           has to reach the Sun.
         </p>
         <button id="startGame" data-key="Enter" disabled>
-          Preparing flight…
+          Loading game…
         </button>
-        <button data-key="KeyP" id="sandbox">Free flight</button>
+        <button data-key="KeyP" id="sandbox" disabled>Free flight</button>
+        <p id="startupStatus" role="status" hidden></p>
+        <button id="retryGame" hidden>Retry connection</button>
         <div id="adapter"></div>
       </div>
     </section>
     <script>
-      if (!location.search || location.search === "?profile")
-        document.querySelector("#titleScreen").hidden = false;
+      (() => {
+        const params = new URLSearchParams(location.search);
+        if (["contact", "benchmark", "free", "hud", "record", "round", "reel", "study"]
+          .some(key => params.has(key))) return;
+        const menu = document.getElementById("titleScreen");
+        menu.hidden = false;
+        const status = document.getElementById("startupStatus");
+        const retry = document.getElementById("retryGame");
+        const start = document.getElementById("startGame");
+        const sandbox = document.getElementById("sandbox");
+        const slow = setTimeout(() => {
+          status.hidden = false;
+          status.textContent = "Still connecting. The mission will be ready shortly.";
+        }, 4500);
+        const timeout = setTimeout(() => fail("The game is taking longer than expected."), 18000);
+        function clear() {
+          clearTimeout(slow);
+          clearTimeout(timeout);
+          window.removeEventListener("online", reconnect);
+          window.removeEventListener("error", failedScript, true);
+          document.removeEventListener("webglcontextcreationerror", failedGPU, true);
+        }
+        function reconnect() {
+          if (!retry.hidden) location.reload();
+        }
+        function fail(message) {
+          clearTimeout(slow);
+          clearTimeout(timeout);
+          start.hidden = sandbox.hidden = true;
+          status.hidden = retry.hidden = false;
+          status.textContent = message;
+        }
+        function failedGPU() {
+          fail("WebGL 2 is unavailable. Open this link in a browser with hardware acceleration enabled.");
+        }
+        function failedScript(event) {
+          if (event.target instanceof HTMLScriptElement)
+            fail("Couldn’t download the game. Check your connection.");
+        }
+        retry.onclick = () => location.reload();
+        window.addEventListener("online", reconnect);
+        window.addEventListener("error", failedScript, true);
+        document.addEventListener("webglcontextcreationerror", failedGPU, true);
+        window.addEventListener("flight-ready", () => {
+          clear();
+          retry.hidden = status.hidden = true;
+          start.hidden = sandbox.hidden = false;
+        }, { once: true });
+      })();
     </script>
     <section id="cut" hidden>
       <span id="shotName"></span>
