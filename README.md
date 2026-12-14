@@ -45,7 +45,7 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | U | Hide or restore the instruments |
 | H | Toggle the flight guide |
 
-Release thrust to coast. Apply opposing thrust to slow down. The drone rebounds or slides when it contacts hardware and ground. The cockpit reports relative normal speed at impact. The chase camera shortens its boom near a wall.  Direct approaches also work with `/?contact=stage`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
+Release thrust to coast. Apply opposing thrust to slow down. A brake warning flags nearby obstacles in your path. Impacts at or above 0.65 m/s normal speed break the craft apart. Three seconds later you restart at your flight checkpoint with recovered parts intact. Free flight restarts at the local port. Gentle contact can still slide or settle. The chase camera checks alternate angles near walls. Campaign traffic clears the receiver corridor and the launch stage leaves when extraction begins.  Direct approaches also work with `/?contact=stage`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
 
 ## Contact model
 

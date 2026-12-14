@@ -510,3 +510,96 @@ aside {
 #objective #burns button {
   white-space: nowrap;
 }
+#impact:not(:empty),
+#crashNotice {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #070d14df;
+  border-left: 2px solid #ff9e65;
+  font:
+    12px/1.6 Consolas,
+    monospace;
+  padding: 6px 14px;
+  color: #ffbd89;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  pointer-events: none;
+}
+#impact:not(:empty) {
+  top: 14%;
+  bottom: auto;
+}
+#crashNotice {
+  display: none;
+  bottom: 13%;
+  text-align: center;
+}
+#crashNotice strong {
+  font: 500 20px/1.6 system-ui;
+  letter-spacing: 3px;
+  color: white;
+}
+#crashNotice span:last-child {
+  color: #ccdae7;
+}
+body.wreck #crashNotice {
+  display: grid;
+  animation: recoverFlight 3s both;
+}
+body.wreck main,
+body.wreck #voice {
+  visibility: hidden;
+}
+body.wreck::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: black;
+  pointer-events: none;
+  animation: fadeOutFlight 3s both;
+}
+@keyframes recoverFlight {
+  0%,
+  16% {
+    opacity: 0;
+  }
+  28%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fadeOutFlight {
+  0%,
+  80% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+#range {
+  font:
+    11px/1.5 Consolas,
+    monospace;
+  letter-spacing: 1px;
+  border-bottom: 1px solid currentColor;
+}
+#marker #range {
+  transform: translateX(
+    clamp(
+      calc(-1 * var(--mx) + 6px),
+      -50%,
+      calc(100vw - var(--mx) - 100% - 6px)
+    )
+  );
+}
+#marker {
+  z-index: 2;
+}
+#objective {
+  z-index: 3;
+}

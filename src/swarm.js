@@ -162,6 +162,7 @@ function fleet(parent, { geometry, shapes }, count, colliders) {
     for (const { label, bounds } of shapes) {
       colliders.push({
         object,
+        gate: mesh,
         label,
         center: bounds.getCenter(V()),
         half: bounds.getSize(V()).multiplyScalar(0.5),
@@ -196,6 +197,7 @@ export function swarm(scene) {
     normal = V(),
     north = V();
   return (t) => {
+    close.mesh.visible = !scene.userData.campaign;
     body.position.set(-197 + 92 * (t % 20), 39 - 20 * (t % 20), -930);
     body.rotation.set(0.14, -0.18, -0.31 + 0.014 * Math.sin(0.8 * t));
     body.scale.setScalar(1);

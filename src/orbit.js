@@ -14,13 +14,15 @@ function stage(p) {
     return { part, open: satellite(part, p.userData.colliders) };
   });
   return (t) => {
+    // The launch stage has departed by the time the solar array is online.
+    o.visible = !(p.userData.campaign && p.userData.online);
+    if (!o.visible) return;
     for (let j = 0; j < 3; j++) {
-      // In the campaign the player's collector occupies the first rack.
-      // Other departures happen once, clear of the return corridor.
-      const orbitTime = t + 2 + j * 29,
-        u = p.userData.campaign ? orbitTime : orbitTime % 87,
+      // Only Collector 07 deploys during the mission. The launch montage
+      // in free flight retains its repeating sequence of other vehicles.
+      const u = (t + 2 + j * 29) % 87,
         { part, open } = shuttles[j];
-      part.visible = p.userData.campaign ? j !== 0 : u < 54;
+      part.visible = !p.userData.campaign && u < 54;
       if (!part.visible) continue;
       part.position.set(u * 2.44, 8.1 + u * 0.09, 7 + u * 0.57);
       part.rotation.set(-0.11, u * 0.019, 0.11 + u * 0.007);
@@ -33,6 +35,7 @@ function stage(p) {
 export function earth(scene) {
   scene.userData.colliders ??= [];
   const update = stage(scene);
+  const traffic = group(scene);
   const positions = [],
     links = [];
   // Local co-orbiting frame. At this altitude the arc bends down slowly
@@ -80,7 +83,7 @@ export function earth(scene) {
   // Transition to a single sheet near the subpixel limit.
   const tmp = new T.Object3D();
   function row(geometry, material, first, end, register = false) {
-    const b = put(scene, new T.InstancedMesh(geometry, material, end - first));
+    const b = put(traffic, new T.InstancedMesh(geometry, material, end - first));
     for (let i = first; i < end; i++) {
       tmp.position.copy(positions[i]);
       tmp.rotation.set(
@@ -93,16 +96,21 @@ export function earth(scene) {
       if (register) arrayContacts(scene.userData.colliders, tmp.matrix, i < 48);
     }
   }
+  const contacts = scene.userData.colliders;
+  const firstArray = contacts.length;
   for (const part of pattern.children)
     row(part.geometry, part.material, 0, 48, part === pattern.children[0]);
   row(new T.BoxGeometry(68.5, 6.78, 0.09), sheet, 48, positions.length, true);
   row(new T.BoxGeometry(3.8, 24, 0.09), ceramic, 48, positions.length);
-  const near = group(scene, 33, -10, -132);
+  // The static contact frames are detached from the render hierarchy.
+  // Share the visibility gate so hidden panels cannot block flight or camera.
+  for (let i = firstArray; i < contacts.length; i++) contacts[i].gate = traffic;
+  const near = group(traffic, 33, -10, -132);
   near.rotation.set(-0.22, -0.36, 0.18);
   satellite(near, scene.userData.colliders)(1);
   links.push(near.position, ...positions.slice(0, 140));
   const line = put(
-    scene,
+    traffic,
     new T.Line(
       new T.BufferGeometry().setFromPoints(links),
       new T.LineDashedMaterial({
@@ -115,6 +123,7 @@ export function earth(scene) {
   );
   line.computeLineDistances();
   return (t, hud) => {
+    traffic.visible = !scene.userData.campaign;
     near.rotation.x = -0.21 + 0.043 * Math.sin(0.064 * t);
     ceramic.emissive.copy(radiator.emissive);
     update(t);

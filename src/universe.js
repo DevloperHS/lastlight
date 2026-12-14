@@ -64,12 +64,15 @@ export function contactBodies(pilot, i) {
     n.normalize();
     pilot.pos.addScaledVector(n, r - dist);
     const speed = Math.max(0, -pilot.vel.dot(n));
-    pilot.vel.addScaledVector(n, speed * 1.18);
-    if (speed > 0.3)
+    if (speed > (pilot.impact?.speed ?? 0.3))
       pilot.impact = {
         speed,
+        normal: n,
+        position: pilot.pos.clone(),
+        velocity: pilot.vel.clone(),
         label: ["Atmosphere", "Lunar crust", "Photosphere"][j],
       };
+    pilot.vel.addScaledVector(n, speed * 1.18);
   }
 }
 // Climb away from the landing pad and approach from above the skyline.

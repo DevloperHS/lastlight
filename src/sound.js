@@ -97,12 +97,56 @@ export function cue(name) {
   }
   const audio = unlock();
   if (!audio) return;
+  if (name === "crash") fadeCues();
   const play = (...args) => voice(audio.cues, ...args);
   const chime = (delay, pitch, gain = 0.06, length = 0.75) => {
     play(delay, length, pitch, pitch, gain);
     play(delay, length * 0.55, pitch * 2.01, pitch * 2, gain * 0.17);
   };
   switch (name) {
+    case "crash": {
+      // Heard through the frame. A sharp strike reaches the cabin before the
+      // mount collapses, then the panels tear away and the telemetry cuts.
+      play(0, 0.11, 5100, 530, 0.53, 0.001, "bandpass");
+      play(0, 0.32, 186, 47, 0.28, 0.002, "triangle");
+      play(0.036, 0.81, 89, 29, 0.36, 0.008, "sine", 0, 0.12);
+      play(0.024, 0.94, 480, 54, 1.48, 0.005, "lowpass", 0, 0.25);
+      // Inharmonic modes of a bending metal skin.
+      [273, 481, 1039, 1577].forEach((hz, i) => {
+        const side = i % 2 ? 1 : -1;
+        play(
+          0.01,
+          0.7 - 0.09 * i,
+          hz,
+          hz * 0.79,
+          0.098 / (i + 1),
+          0.002,
+          "sine",
+          side * 0.38,
+        );
+      });
+      for (const side of [-1, 1]) {
+        play(
+          0.055,
+          0.72,
+          1770,
+          130,
+          0.42,
+          0.014,
+          "bandpass",
+          side * 0.62,
+          0.19,
+        );
+      }
+      for (const t of [0.078, 0.09, 0.136, 0.214, 0.23, 0.32, 0.47]) {
+        const pan = Math.random() * 1.6 - 0.8;
+        const pitch = 2400 + Math.random() * 2600;
+        play(t, 0.14, pitch, 390, 0.27 - t * 0.4, 0.001, "bandpass", pan);
+      }
+      play(0.49, 0.23, 2350, 920, 0.077, 0.024, "bandpass", 0, 0.216);
+      play(0.7, 0.035, 1430, 310, 0.041, 0.001, "triangle");
+      break;
+    }
     case "launch":
       // Atmospheric pad wash. The higher blast dies first as the ship climbs.
       play(0, 7.99, 74, 43, 0.15, 0.59, "triangle", 0, 5.2);

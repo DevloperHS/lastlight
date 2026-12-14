@@ -139,7 +139,11 @@ export function contacts(scene, height) {
     near.length = 0;
     for (const group of [fixed, moving])
       for (const b of group) {
-        if (b.live && b.at.distanceToSquared(pos) < (reach + b.extent) ** 2)
+        if (
+          b.live &&
+          b.at.distanceToSquared(pos) < (reach + b.extent) ** 2 &&
+          b.gate?.visible !== false
+        )
           near.push(b);
       }
   }
@@ -199,7 +203,7 @@ export function contacts(scene, height) {
         const relative = vel.clone().sub(surface);
         const speed = -relative.dot(n);
         if (speed <= 0) continue;
-        const tangent = relative.addScaledVector(n, speed);
+        const tangent = relative.clone().addScaledVector(n, speed);
         const restitution = speed < 0.65 ? 0 : body ? 0.28 : 0.12;
         const friction = body ? 0.21 : 0.56;
         tangent.multiplyScalar(
@@ -216,7 +220,14 @@ export function contacts(scene, height) {
           .addScaledVector(n, speed * restitution);
         if (!body && speed < 0.65 && n.y > 0.85) support = n;
         if (!impact || speed > impact.speed)
-          impact = { speed, label: hit.label, torque: hit.offset.cross(n) };
+          impact = {
+            speed,
+            normal: n.clone(),
+            position: pos.clone(),
+            velocity: relative.add(surface),
+            label: hit.label,
+            torque: hit.offset.cross(n),
+          };
       }
       vel.addScaledVector(accel, dt * 0.5);
       if (
@@ -227,6 +238,14 @@ export function contacts(scene, height) {
       )
         vel.setScalar(0);
       return impact;
+    },
+    warning(pos, velocity, radius = 1) {
+      const path = velocity.clone().multiplyScalar(1.75).clampLength(0, 160);
+      if (path.length() < 2) return;
+      candidates(pos, path.length() + radius);
+      const hit = trace(pos, path, radius, 1, 0);
+      if (hit && path.dot(hit.n) < -0.5)
+        return { label: hit.label, distance: path.length() * hit.f };
     },
     camera(pos, eye) {
       const d = eye.clone().sub(pos);

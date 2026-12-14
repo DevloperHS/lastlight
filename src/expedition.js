@@ -10,7 +10,7 @@ import {
   names,
 } from "./universe.js";
 import { surveys } from "./surveys.js";
-import { T, V, group, box, alloy, cell, gold } from "./kit.js";
+import { T, V, group, box, alloy, dark, gold, mesh, basic } from "./kit.js";
 import { part } from "./parts.js";
 import { dock } from "./dock.js";
 import { chart, navigate } from "./chart.js";
@@ -80,14 +80,21 @@ export function temperature(heat, range, dt) {
 }
 function receiver(scene) {
   const o = group(scene, ...legs[4][3]);
-  box(o, gold, 0, 0, 0, 2, 2, 1.8);
-  for (const s of [-1, 1]) {
-    box(o, alloy, s * 4, 0, 0, 6, 0.15, 0.14);
-    for (let k = 0; k < 4; k++)
-      box(o, cell, s * (1.85 + 1.52 * k), 0, 0.12, 1.5, 2.6, 0.09);
+  // Compact beam terminal. The annular beacon is also the approach sight.
+  box(o, dark, 0, 0, 0, 1.7, 1.7, 1.6);
+  box(o, gold, 0, 0, 0.72, 1.84, 1.84, 0.24);
+  const beacon = basic(0x83efff);
+  beacon.color.multiplyScalar(5);
+  mesh(o, new T.TorusGeometry(1.57, 0.09, 8, 64), alloy, 0, 0, 1.64);
+  mesh(o, new T.TorusGeometry(1.57, 0.038, 8, 64), beacon, 0, 0, 1.74);
+  for (let j = 0; j < 8; j++) {
+    const rib = group(o);
+    rib.rotation.z = (j * Math.PI) / 4;
+    box(rib, alloy, 0, 1.05, 1.15, 0.055, 1.42, 0.065).rotation.x = 0.7;
+    box(rib, beacon, 0, 1.57, 1.78, 0.19, 0.09, 0.06);
   }
   const dish = new T.Mesh(
-    new T.SphereGeometry(1.45, 36, 12, 0, Math.PI * 2, 0, 0.95),
+    new T.SphereGeometry(1.65, 48, 16, 0, Math.PI * 2, 0, 1.15),
     new T.MeshStandardMaterial({
       color: 0xf4f0df,
       side: T.DoubleSide,
@@ -95,13 +102,13 @@ function receiver(scene) {
     }),
   );
   dish.rotation.x = -Math.PI / 2;
-  dish.position.z = 2.34;
+  dish.position.z = 2.35;
   o.add(dish);
   box(o, alloy, 0, 0, 1.65, 0.12, 0.12, 1.48);
   (scene.userData.colliders ??= []).push({
     object: o,
-    center: V(),
-    half: V(1.16, 1.16, 1.4),
+    center: V(0, 0, 0.8),
+    half: V(1.53, 1.53, 1.62),
     label: "Receiver",
   });
   return o;
@@ -237,13 +244,14 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     travel(0);
     survey?.reset();
     age = -1;
+    scenes[0].scene.userData.online = false;
     diversion = -1;
     checkpoint = null;
     elapsed = count = index = heat = 0;
     hull = 100;
     review = false;
     hooks.power?.(0.12);
-    scenes[0].scene.userData.campaign = true;
+    for (const item of scenes) item.scene.userData.campaign = true;
     mode("intro");
     for (let i = 0; i < 3; i++) {
       build(i);
@@ -349,6 +357,9 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     set("storyText", text);
     set("continue", cta);
   }
+  function scrape(hit) {
+    return Math.max(0, hit.speed - 0.35) * 16;
+  }
   function fail(reason) {
     mode("lost");
     sound("fail");
@@ -423,7 +434,12 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       mode("free");
       hooks.power?.(1);
       if (fromTitle) {
-        scenes[0].scene.userData.campaign = false;
+        age = linked = -1;
+        for (const item of scenes) {
+          item.scene.userData.campaign = item.scene.userData.online = false;
+          item.world = null;
+        }
+        if (hub) hub.root.visible = false;
         travel(0);
       } else hooks.restore?.(hooks.site());
       highlightPort();
@@ -608,8 +624,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       if (carrier.visible) cam.rotateX(-0.16 * opening);
       hooks.camera?.(dt);
     }
-    if (pilot.impact)
-      hull = Math.max(0, hull - Math.max(0, pilot.impact.speed - 1.5) * 4);
+    if (pilot.impact) hull = Math.max(0, hull - scrape(pilot.impact));
     const solar = pWorld.distanceTo(sun) < 4200;
     heat = temperature(heat, pWorld.distanceTo(sun), dt);
     if (survey?.cooling) heat = Math.max(0, heat - dt * 1.8);
@@ -700,6 +715,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
         dockOrigin = pilot.pos.clone();
         dockRotation = pilot.rotation.clone();
         age = 0;
+        scenes[0].scene.userData.online = true;
         hub.update(elapsed, 0, dockOrigin, dockRotation);
         begin(4);
         sound("activation");
@@ -773,9 +789,14 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     const x = behind ? sign * 0.86 : T.MathUtils.clamp(p.x, -0.86, 0.86);
     const y = behind ? 0 : T.MathUtils.clamp(p.y, -0.48, 0.68);
     marker.style.left = 50 + 50 * x + "%";
+    marker.style.setProperty?.("--mx", 50 + 50 * x + "vw");
     marker.style.top = 50 - 50 * y + "%";
     marker.classList.toggle("ready", ready);
-    set("range", (behind ? "TURN  ·  " : "") + metric(dist));
+    const name = diversion >= 0 ? names[diversion] : legs[index][1];
+    set(
+      "range",
+      (behind ? "TURN  ·  " : "") + name.toUpperCase() + "  ·  " + metric(dist),
+    );
   }
   function direct(dt, cam) {
     if (!film) return;
@@ -831,6 +852,36 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     steer,
     tick,
     direct,
+    destructive(hit) {
+      return (
+        hit.speed >= 0.65 ||
+        (state === "fly" && linked < 0 && scrape(hit) >= hull)
+      );
+    },
+    breakup() {
+      lock = tracking = reading = ready = false;
+      if (carrier) carrier.visible = false;
+      hooks.flush?.();
+      hooks.quiet?.();
+      if (live) silence();
+      sound("crash");
+    },
+    recover() {
+      hooks.flush?.();
+      if (state === "free") {
+        const site = hooks.site?.() ?? 0;
+        pilot.pos.copy(ports[site]).sub(origins[site]);
+        pilot.vel.setScalar(0);
+        pilot.rotation.identity();
+        pilot.reset();
+      } else if (linked >= 0) {
+        hooks.restore?.(0);
+        pilot.pos.set(9, 1, -54);
+        pilot.vel.setScalar(0);
+        pilot.rotation.identity();
+        pilot.reset();
+      } else begin(index, true);
+    },
     get fitted() {
       return state === "intro"
         ? collected

@@ -165,3 +165,23 @@ test("commissioning, extraction and grid startup return to the same flight", (t)
   assert.equal(get("task").textContent, "A new dawn");
   assert.equal(get("story").hidden, true);
 });
+
+test("impact recovery retains fitted parts and cancels the previous burn", (t) => {
+  const { game, get, pilot, camera, assertFlying } = startFlight(t);
+  pilot.pos.set(-13, 6, -38);
+  game.tick(1 / 30, camera);
+  game.action("KeyX");
+  for (let i = 0; i < 50; i++) game.tick(1 / 30, camera);
+  const checkpoint = pilot.pos.clone();
+  game.action("KeyF");
+  pilot.pos.set(40, 0, 0);
+  pilot.vel.set(0, 120, 0);
+  game.breakup();
+  game.recover();
+  assertFlying();
+  assert.equal(pilot.vel.length(), 0);
+  assert.deepEqual(pilot.pos, checkpoint);
+  assert.equal(game.steer(new Set()), undefined);
+  assert.match(get("inventory").textContent, /1\s*\/\s*3/);
+  assert.match(get("task").textContent, /shield/i);
+});

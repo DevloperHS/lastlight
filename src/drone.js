@@ -150,7 +150,7 @@ export function drone() {
         this.carrying,
         this.loaded,
       );
-      if (hit && hit.speed > 0.24 && cooldown <= 0) {
+      if (hit && hit.speed > 0.24 && (cooldown <= 0 || hit.speed >= 0.65)) {
         this.impact = hit;
         shake = Math.min(0.047, 0.005 * hit.speed);
         spin.addScaledVector(hit.torque, Math.min(2, hit.speed * 0.18));
@@ -184,7 +184,7 @@ export function drone() {
         }
       }
       this.flightPose(cam, nose);
-      if (world.camera(pos, cam.position) < 1.62) craft.visible = false;
+      if (nose) world.camera(pos, cam.position);
       cam.rotateX(shake * Math.cos(clock * 73));
       cam.rotateZ(shake * 0.7 * Math.sin(clock * 52));
       shake *= Math.exp(-10 * dt);

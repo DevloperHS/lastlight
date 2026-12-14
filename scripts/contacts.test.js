@@ -80,3 +80,40 @@ test("free fall on real terrain settles and upward thrust releases contact", () 
   step(0.1, V(0, 3.38, 0));
   assert.ok(vel.y > 0.3);
 });
+
+test("retired traffic cannot block the camera, warn or hit the pilot", () => {
+  const scene = new T.Scene(),
+    panel = new T.Object3D(),
+    gate = new T.Group();
+  scene.add(panel);
+  scene.userData.colliders = [
+    {
+      object: panel,
+      gate,
+      static: true,
+      center: V(),
+      half: V(5, 5, 0.02),
+      label: "Wing",
+    },
+  ];
+  const world = contacts(scene),
+    p = V(0, 0, 5),
+    v = V(0, 0, -80);
+  assert.equal(world.warning(p, v).label, "Wing");
+  assert.ok(world.camera(p, V(0, 0, -5)) < 5);
+  gate.visible = false;
+  assert.equal(world.warning(p, v), undefined);
+  assert.equal(world.camera(p, V(0, 0, -5)), 10);
+  assert.equal(world.advance(p, v, q, V(), 0.1), undefined);
+  assert.ok(p.z < 0);
+});
+
+test("breakup uses the first contact pose and incoming velocity before rebound", () => {
+  const { pos, vel, step } = fixture();
+  vel.z = -200;
+  const hit = step();
+  assert.equal(hit.velocity.z, -200);
+  assert.ok(hit.position.z < 1 && hit.position.z > 0.8);
+  assert.ok(hit.normal.z > 0.99);
+  assert.ok(pos.z > hit.position.z && vel.z > 0);
+});

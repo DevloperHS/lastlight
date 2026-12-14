@@ -1,3 +1,4 @@
+import { crashSequence } from "./crash.js";
 import { payload } from "./payload.js";
 import {
   origins,
@@ -119,6 +120,7 @@ const scenes = [earth, moon, swarm].map((build, i) => {
 const vehicle = new T.Scene(),
   localKey = new T.DirectionalLight(),
   bounce = new T.HemisphereLight(0xb7cde8, 0xb1c0d3, 0.11);
+const crash = crashSequence(vehicle, pilot, cam, $("#crashDetail"));
 vehicle.add(pilot.craft, localKey, localKey.target, bounce);
 localKey.castShadow = true;
 localKey.shadow.mapSize.set(1024, 1024);
@@ -260,7 +262,7 @@ function render(dt, clean = false, mask = false, blend = 0) {
     cam.position.copy(world).sub(origins[site]);
     cam.updateMatrixWorld();
   }
-  if (pilot.craft.visible || (pilot.carrying && !clean)) {
+  if (crash.active || pilot.craft.visible || (pilot.carrying && !clean)) {
     const { sun } = scenes[site];
     vehicle.environment = seamless
       ? (scenes[0].scene.environment ?? scene.environment)
@@ -317,6 +319,7 @@ function approachFlight(name) {
     pilot.reset();
   } else view(0);
 }
+let cameraWorld = drift;
 let zoom = 1,
   desired = 1,
   yaw = 0,
@@ -329,15 +332,35 @@ function resetView() {
 function adjustCamera(dt, eye = cam) {
   if (nose) return;
   zoom = T.MathUtils.damp(zoom, desired, 7, dt);
-  if (zoom === 1 && !yaw && !pitch) return;
-  const turn = new T.Quaternion().setFromEuler(
-    new T.Euler(pitch, yaw, 0, "YXZ"),
-  );
-  const offset = eye.position.clone().sub(pilot.pos).applyQuaternion(turn);
-  const initial = eye.quaternion.clone().premultiply(turn);
-  eye.position.copy(pilot.pos).addScaledVector(offset, zoom);
-  eye.lookAt(pilot.pos);
-  eye.quaternion.slerp(initial, Math.min(1, 1 / zoom));
+  if (zoom !== 1 || yaw || pitch) {
+    const turn = new T.Quaternion().setFromEuler(
+      new T.Euler(pitch, yaw, 0, "YXZ"),
+    );
+    const offset = eye.position.clone().sub(pilot.pos).applyQuaternion(turn);
+    const initial = eye.quaternion.clone().premultiply(turn);
+    eye.position.copy(pilot.pos).addScaledVector(offset, zoom);
+    eye.lookAt(pilot.pos);
+    eye.quaternion.slerp(initial, Math.min(1, 1 / zoom));
+  }
+  if (eye !== cam || !seamless) return;
+  const minDistance = pilot.carrying ? 12 : 4;
+  if (cameraWorld.camera(pilot.pos, eye.position) < minDistance) {
+    // Test alternate shoulder positions when a wing blocks the chase camera.
+    let best = eye.position.distanceTo(pilot.pos);
+    for (const side of [0, 1, -1]) {
+      const alt = V(side * 6, side ? 2 : 7, 3)
+        .setLength(minDistance * 1.9)
+        .applyQuaternion(pilot.rotation)
+        .add(pilot.pos);
+      const distance = cameraWorld.camera(pilot.pos, alt);
+      if (distance > best) {
+        best = distance;
+        eye.position.copy(alt);
+      }
+      if (best >= minDistance) break;
+    }
+    eye.lookAt(pilot.pos);
+  }
 }
 const mission = expedition(
   scenes,
@@ -405,6 +428,7 @@ const mission = expedition(
   },
 );
 function action(key) {
+  if (crash.active) return;
   if (key === "KeyV") {
     toggleVoice();
     return;
@@ -437,6 +461,7 @@ document.querySelectorAll("[data-hold]").forEach((el) => {
   const key = el.dataset.hold;
   el.onpointerdown = (e) => {
     e.preventDefault();
+    if (crash.active) return;
     el.setPointerCapture(e.pointerId);
     if (key === "KeyW") mission.action("Burn");
     keys.add(key);
@@ -455,19 +480,19 @@ document.querySelectorAll("button[data-key]").forEach(
 );
 window.onkeydown = (e) => {
   if (!e.repeat) action(e.code);
-  if (!mission.cinematic) keys.add(e.code);
+  if (!mission.cinematic && !crash.active) keys.add(e.code);
   if (e.code === "Space") e.preventDefault();
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => keys.clear();
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onwheel = (e) => {
-  if (mission.cinematic || nose) return;
+  if (crash.active || mission.cinematic || nose) return;
   e.preventDefault();
-  desired = T.MathUtils.clamp(desired * Math.exp(e.deltaY * 0.0018), 1, 160);
+  desired = T.MathUtils.clamp(desired * Math.exp(e.deltaY * 0.0018), 1, 3.5);
 };
 canvas.onpointerdown = (e) => {
-  if (mission.cinematic) return;
+  if (crash.active || mission.cinematic) return;
   orbiting = e.button === 2;
   drag = true;
   canvas.setPointerCapture(e.pointerId);
@@ -533,6 +558,16 @@ function tick(now) {
   playStart ??= performance.now();
   const measuring = pacing.begin(now);
   try {
+    if (crash.active) {
+      if (crash.step(dt)) {
+        render(dt);
+        return;
+      }
+      nose = false;
+      resetView();
+      pilot.assist = true;
+      mission.recover();
+    }
     if (mission.cinematic) {
       const shot = mission.direct(dt, cam);
       if (shot) {
@@ -587,6 +622,7 @@ function tick(now) {
     if (far) active.world.reset();
     pilot.loaded = !!fit && mission.fitted !== -1;
     fit?.(mission.fitted);
+    cameraWorld = far ? drift : active.world;
     const thrust = pilot.step(
       dt,
       keys,
@@ -597,6 +633,20 @@ function tick(now) {
       mission.steer(keys),
     );
     if (seamless) contactBodies(pilot, site);
+    if (
+      !offline &&
+      !bench &&
+      pilot.impact &&
+      mission.destructive(pilot.impact)
+    ) {
+      mission.breakup();
+      $("#impact").textContent = "";
+      notice = 0;
+      crash.start(pilot.impact, cameraWorld);
+      crash.step(0);
+      render(dt);
+      return;
+    }
     mission.tick(dt, cam);
     if (
       !seamless &&
@@ -617,7 +667,19 @@ function tick(now) {
         pilot.impact.speed.toFixed(1) +
         " M/S";
     }
-    if ((notice -= dt) <= 0) $("#impact").textContent = "";
+    if ((notice -= dt) <= 0) {
+      const hazard =
+        seamless &&
+        !mission.cinematic &&
+        cameraWorld.warning?.(pilot.pos, pilot.vel, pilot.carrying ? 3.5 : 1);
+      $("#impact").textContent = hazard
+        ? "BRAKE  /  " +
+          hazard.label +
+          "  ·  " +
+          Math.ceil(hazard.distance) +
+          " M"
+        : "";
+    }
     audio(
       site,
       thrust,
