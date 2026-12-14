@@ -195,7 +195,8 @@ export function payload(craft) {
 
   return (count) => {
     assemblies.forEach((assembly, i) => {
-      assembly.visible = count >= i;
+      assembly.visible =
+        count instanceof Set ? i === 0 || count.has(i - 1) : count >= i;
     });
   };
 }

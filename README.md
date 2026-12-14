@@ -8,15 +8,15 @@ Pilot an inspection drone through a speculative solar-powered computing network.
 
 The shelters have one night of power left. Launch Collector 07 and recover the wheel in Earth orbit, the shield at the lunar foundry and the inverter at the solar relay. Fly the completed collector to the last square berth. Watch 64 streams rise to the array, follow the blue-white link home and reconnect the Earth receiver. The film above predates the playable campaign.
 
-**Enter** starts the launch or accepts the next objective. **Esc** skips the opening. The chart pauses flight. Selecting a destination changes the bearing and leaves the position and velocity intact. **M** reviews the map during the campaign. Use **1**, **2** or **3** to explore Earth, Moon or Sun, and **0** to resume your mission. **P** exits to free flight or returns to the title. **V** toggles synthetic narration. Captions remain available.
+**Play mission** or **Enter** puts you directly in Earth orbit with the controls live. Choose **Watch launch** for the optional prologue. **Esc** skips it. Recover the three parts in any order. Pickups update the instruments without opening the chart. Docking, extraction and grid restoration keep running in the flight view. You can continue flying after completion or press **R** for the menu. The chart pauses flight. Selecting a destination changes the bearing and leaves the position and velocity intact. **M** reviews the map during the campaign. Use **1**, **2** or **3** to explore Earth, Moon or Sun, and **0** to resume your mission. **P** exits to free flight or returns to the title. **V** toggles synthetic narration. Captions remain available.
 
-Fly manually or use **F** to guide the ship. Dragging, applying thrust, rolling or braking releases guidance. **Shift** with thrust engages full power, even near hardware. Coasting preserves velocity. **X** interacts at low speed. At the relay use **I** for infrared and release both catches with two timed presses in the green band. The final berth requires one timed lock. **R** restarts at a checkpoint. Closing or reloading clears the run.
+Drag to steer and use **W** to burn. **Hold to fly** aligns and thrusts while pressed. **T** enables bearing hold with player-controlled burns. Hold **W** through deceleration, release to coast and hold **B** to stop. **F** toggles optional automatic guidance. Dragging, applying thrust, rolling or braking releases guidance. **Shift** with thrust engages full power, even near hardware. Coasting preserves velocity. **X** interacts at low speed. At the relay use **I** for infrared and release both catches with two timed presses in the green band. The final berth requires one timed lock. **R** restarts at a checkpoint. Closing or reloading clears the run.
 
 For optional science missions, aim the camera toward the center of a nearby world and press **N**. Hold the sightline for two seconds. Earth unlocks overdrive, the Moon improves cooling and the Sun repairs the hull. Each survey earns 250 XP on top of the 1,250 XP for completing the mission.
 
 ### Continuous flight and performance
 
-`universe.js` defines fixed world positions, changing local origins for nearby hardware without changing the inertial state. The two ports beyond Earth are about 15 and 63 game kilometres away. The scale, engine thrust, thermal model and animated power flows are fictional. Local lunar gravity is optional. The planets do not move along real ephemerides. The route diagram is schematic. Guidance uses approach waypoints and braking, with no general obstacle avoidance. The launch montage and activation shots use directed cameras.
+`universe.js` defines fixed world positions, changing local origins for nearby hardware without changing the inertial state. The two ports beyond Earth are about 15 and 63 game kilometres away. The scale, engine thrust, thermal model and animated power flows are fictional. Local lunar gravity is optional. The planets do not move along real ephemerides. The route diagram is schematic. Guidance uses approach waypoints and braking, with no general obstacle avoidance. Only the optional launch montage uses a directed camera.
 
 `sky.js` resolves visible bodies by ray distance. Detailed hardware loads near each port. Distant terrain shares vertices with the close mesh and uses a coarser index buffer. Live textures are compressed copies. High-resolution source textures remain available for captures. The title reports the browser adapter. Open `/?profile` for render size, FPS and GPU draw timing if available. The 30 FPS cap can drop to 24 FPS with adaptive resolution. The 66% threshold is a draw-time budget, independent of system-wide GPU utilization or fan speed.
 
@@ -30,7 +30,10 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 |---|---|
 | WASD or arrows | Accelerate along the local forward and lateral axes |
 | Space / Ctrl | Accelerate up / down |
-| Drag | Aim |
+| Drag / right-drag | Steer / orbit the camera |
+| Scroll / Home | Zoom / recenter |
+| J / L and K / comma | Yaw and pitch |
+| Z | Hold for precision control |
 | Q / E | Roll |
 | B | Hold for counterthrust until stopped |
 | G | Toggle lunar gravity compensation. HOVER cancels gravity, LUNAR G enables 1.62 m/s² downward acceleration. |
@@ -38,7 +41,7 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | R | Restart the current mission checkpoint |
 | 1 / 2 / 3 set bearings | Earth orbit / lunar factory / inner swarm |
 | C / I | Toggle nose camera / infrared |
-| L | Toggle the optical link overlay in Earth orbit |
+| O | Toggle the optical link overlay in Earth orbit |
 | U | Hide or restore the instruments |
 | H | Toggle the flight guide |
 

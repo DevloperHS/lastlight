@@ -373,3 +373,45 @@ body:not(.playing) #mapKey {
     bottom: 18%;
   }
 }
+#prologue {
+  display: block;
+  margin-top: 18px;
+  font-size: 12px;
+  color: #c3d1df;
+}
+#burns {
+  display: flex;
+  gap: 7px;
+  pointer-events: auto;
+}
+#objective #burns button {
+  padding: 8px 12px;
+  border: 1px solid #a9c4df60;
+  background: #101820c0;
+  color: #ecf4f9;
+  touch-action: none;
+  user-select: none;
+}
+#objective #burns button:active {
+  background: #ffd296;
+  color: #111;
+}
+#objective #interact:disabled {
+  font-size: 11px;
+}
+aside {
+  max-height: 80vh;
+  overflow: auto;
+}
+#brief {
+  min-height: 4.5em;
+}
+#chapter {
+  white-space: pre-wrap;
+}
+#objective #assist {
+  min-width: 160px;
+}
+#objective #burns button {
+  white-space: nowrap;
+}

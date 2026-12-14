@@ -331,6 +331,7 @@
           Preparing flight…
         </button>
         <button data-key="KeyP" id="sandbox">Free flight</button>
+        <button data-key="KeyO" id="prologue">Watch launch</button>
         <div id="adapter"></div>
       </div>
     </section>
@@ -427,11 +428,13 @@
         <div id="chapter"></div>
         <h2 id="task"></h2>
         <p id="brief"></p>
-        <div id="guideHint">
-          WASD thrust · Shift boost · B brake · Drag to steer
-        </div>
+        <div id="guideHint">Drag to steer · W thrust · B brake · M map</div>
         <div id="condition"></div>
-        <button id="assist" data-key="KeyF"></button>
+        <button id="assist" data-key="KeyT"></button>
+        <div id="burns">
+          <button data-hold="KeyW">Hold to fly</button
+          ><button data-hold="KeyB">Brake</button>
+        </div>
         <div id="sync" hidden>
           <div id="track"><div id="needle"></div></div>
           <span id="pulse"></span>
@@ -453,13 +456,16 @@
       </footer>
       <aside hidden>
         M　 Route map<br />P　 Adventure / free flight<br />V　 Voice on or
-        off<br />F　 Target guidance<br />X　 Interact<br />ENTER　 Continue<br />WASD
-        / ARROWS　 Translate<br />DRAG　 Look around<br />Q E　 Roll<br />SPACE
-        / CTRL　 Rise / descend<br />SHIFT + W　 Full burn<br />B　 Hold to
-        brake<br />G　 Lunar gravity compensation<br />1 / 2 / 3　 Earth / Moon
-        / Sun<br />0　 Resume objective<br />N　 Survey body center<br />R　
-        Retry checkpoint<br />L　 Optical links<br />C　 Chase / nose<br />I　
-        Infrared<br />U　 Toggle instruments<br />H　 Close guide
+        off<br />T　 Align heading<br />F　 Auto guidance<br />J L　 Yaw / K ,　
+        Pitch<br />Z　 Precision thrust<br />Scroll　 Zoom / Right drag　
+        Orbit<br />Home　 Reset camera<br />X　 Interact<br />ENTER　
+        Continue<br />WASD / ARROWS　 Translate<br />DRAG　 Look around<br />Q
+        E　 Roll<br />SPACE / CTRL　 Rise / descend<br />SHIFT + W　 Full
+        burn<br />B　 Hold to brake<br />G　 Lunar gravity compensation<br />1 /
+        2 / 3　 Earth / Moon / Sun<br />0　 Resume objective<br />N　 Survey
+        body center<br />R　 Retry checkpoint<br />O　 Optical links<br />C　
+        Chase / nose<br />I　 Infrared<br />U　 Toggle instruments<br />H　
+        Close guide
       </aside>
     </main>
     <div id="fade"></div>

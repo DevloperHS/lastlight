@@ -13,8 +13,12 @@ export function drone() {
     c.fillRect(0, 0, 64, 64);
   });
   const aim = new T.Quaternion(),
-    follow = new T.Quaternion();
+    follow = new T.Quaternion(),
+    turn = new T.Quaternion(),
+    angles = new T.Euler(0, 0, 0, "YXZ");
   let rollRate = 0,
+    pitchRate = 0,
+    yawRate = 0,
     clock = 0;
   const vel = V(),
     pos = V(),
@@ -48,7 +52,7 @@ export function drone() {
       this.impact = null;
       aim.copy(rotation);
       follow.copy(rotation);
-      rollRate = 0;
+      rollRate = pitchRate = yawRate = 0;
       for (const j of jets) j.life = 0;
     },
     step(dt, keys, cam, nose, site, world, steering) {
@@ -61,13 +65,16 @@ export function drone() {
         k("KeyS", "ArrowDown") - k("KeyW", "ArrowUp"),
       ).normalize();
       const roll = k("KeyQ") - k("KeyE");
+      const yaw = k("KeyJ") - k("KeyL");
+      const pitch = k("KeyK") - k("Comma");
+      const fine = keys.has("KeyZ");
+      const rate = fine ? 0.25 : 1;
       clock += dt;
-      rollRate = T.MathUtils.damp(rollRate, roll * 0.93, 6, dt);
-      aim
-        .multiply(
-          new T.Quaternion().setFromAxisAngle(V(0, 0, 1), rollRate * dt),
-        )
-        .normalize();
+      rollRate = T.MathUtils.damp(rollRate, roll * 0.93 * rate, 6, dt);
+      pitchRate = T.MathUtils.damp(pitchRate, pitch * 1.15 * rate, 10, dt);
+      yawRate = T.MathUtils.damp(yawRate, yaw * 1.35 * rate, 10, dt);
+      angles.set(pitchRate * dt, yawRate * dt, rollRate * dt);
+      aim.multiply(turn.setFromEuler(angles)).normalize();
       if (spin.lengthSq() > 1e-7) {
         aim.premultiply(
           new T.Quaternion().setFromAxisAngle(
@@ -82,7 +89,9 @@ export function drone() {
       const accel = axis
         .clone()
         .applyQuaternion(rotation)
-        .multiplyScalar(this.drive ?? (site === 2 ? 80 : 5));
+        .multiplyScalar(
+          (this.drive ?? (site === 2 ? 80 : 5)) * (fine ? 0.2 : 1),
+        );
       if (steering) {
         accel.copy(steering);
         if (accel.lengthSq() > 0.004)
@@ -130,13 +139,21 @@ export function drone() {
       craft.position.copy(pos);
       craft.quaternion.copy(rotation);
       craft.visible = !nose;
-      if (axis.lengthSq() || roll)
+      if (axis.lengthSq() || roll || yaw)
         for (let s of [-1, 1]) {
           const j = jets[index++ % jets.length];
           j.life = 0.34;
           j.dir.copy(axis).negate();
           j.dir.y -= s * roll;
+          j.dir.z += s * yaw;
           j.obj.position.set(s * 0.965, 0, 0).addScaledVector(j.dir, 0.77);
+        }
+      if (pitch)
+        for (let s of [-1, 1]) {
+          const j = jets[index++ % jets.length];
+          j.life = 0.34;
+          j.dir.set(0, s * pitch, 0);
+          j.obj.position.set(0, 0.77 * s * pitch, 0.72 * s);
         }
       for (const j of jets) {
         j.obj.visible = (j.life -= dt) > 0;
@@ -168,7 +185,7 @@ export function drone() {
       cam.rotateX(shake * Math.cos(clock * 73));
       cam.rotateZ(shake * 0.7 * Math.sin(clock * 52));
       shake *= Math.exp(-10 * dt);
-      return axis.lengthSq() || Math.abs(roll);
+      return axis.lengthSq() || Math.abs(roll || yaw || pitch);
     },
   };
 }

@@ -110,6 +110,12 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
   const nodes = [],
     panel = $("objective"),
     marker = $("marker");
+  const collected = new Set();
+  let linked = -1,
+    dockOrigin,
+    dockRotation,
+    tracking = false,
+    returning = false;
   let carrier,
     hub,
     phase = 0,
@@ -181,7 +187,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     ].includes(next);
     $("titleScreen").hidden = next !== "title";
     $("chart").hidden = !["map"].includes(next);
-    $("cut").hidden = !["intro", "power", "relight"].includes(next);
+    $("cut").hidden = next !== "intro";
     $("voice").hidden = next === "free";
     $("skip").hidden = next !== "intro";
     $("diagnosis").hidden = true;
@@ -190,27 +196,33 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     $("sync").hidden = true;
     set("mode", playing ? "Free flight" : "Adventure");
     nodes.forEach(
-      (o, i) => (o.visible = (playing && i === index) || (i === 3 && age >= 0)),
+      (o, i) =>
+        (o.visible =
+          (playing && (i < 3 ? !collected.has(i) : i === index)) ||
+          (i === 3 && age >= 0)),
     );
     if (live) {
       $("survey").hidden = true;
       $("course").hidden = true;
     }
     if (!review) {
-      lock = reading = ready = false;
+      tracking = lock = reading = ready = false;
       scan = phase = pulses = miss = 0;
     }
     if (live) {
       document.querySelector("aside").hidden = true;
-      hooks.quiet?.();
+      if (next !== "fly") hooks.quiet?.();
     }
   }
   function title() {
     mode("title");
-    set("startGame", "Launch mission  ›");
+    set("startGame", "Play mission  ›");
     $("startGame").disabled = false;
   }
-  function start() {
+  function start(intro = false) {
+    collected.clear();
+    linked = -1;
+    returning = false;
     travel(0);
     survey?.reset();
     age = -1;
@@ -220,17 +232,43 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     hull = 100;
     review = false;
     hooks.power?.(0.12);
+    if (!intro) {
+      enterOrbit();
+      return;
+    }
     mode("intro");
     sound("launch");
     say("launch");
   }
-  function openMap(i, resume = false) {
+  function enterOrbit() {
+    hooks.restore?.(0);
+    for (let i = 0; i < 3; i++) build(i);
+    begin(0);
+    say("fault");
+  }
+  function selectPort(j) {
+    lock = tracking = false;
+    if (state === "map") {
+      mode("fly");
+      review = false;
+    }
+    if (
+      state === "fly" &&
+      j >= 0 &&
+      ((index < 3 && !collected.has(j)) || j === legs[index][0])
+    ) {
+      if (index < 3 && index !== j) begin(j);
+      diversion = -1;
+    } else diversion = j;
+    if (state === "free") highlightPort();
+  }
+  function openMap(i, resume = true) {
     review = resume;
     index = i;
     mode("map");
     if (i === 1) hooks.preload?.();
     if (live) {
-      chart(i, count, resume);
+      chart(i, collected, resume);
       if (resume)
         navigate(
           i,
@@ -249,18 +287,18 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
             ),
           ) +
           "  /  " +
-          (survey?.score ?? 0) +
+          ((survey?.score ?? 0) +
+            250 * (linked >= 0 ? 5 : age >= 0 ? 4 : count)) +
           " XP",
       );
       sound("map");
       $("plot").disabled = false;
     }
-    if (!resume) say(["orbit", "moon", "shield", "dock", "online"][i]);
   }
   function begin(i, retry = false) {
     index = i;
     review = false;
-    if (!i) elapsed = 0;
+    if (i === 1) hooks.preload?.();
     if (retry && checkpoint) {
       hooks.restore?.(checkpoint.site);
       pilot.pos.copy(checkpoint.pos);
@@ -270,7 +308,6 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       hull = 100;
       heat = 0;
     } else {
-      hooks.restore?.(hooks.site());
       checkpoint = {
         site: hooks.site?.() ?? legs[i][0],
         pos: pilot.pos.clone(),
@@ -280,14 +317,24 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     if (i === 3) hooks.visibleLight?.();
     if (i === 3) deploy = 0;
     build(i);
+    hooks.releaseBurn?.();
     diversion = -1;
     originDistance = delta().length();
 
     mode("fly");
-    set("chapter", "LAST LIGHT   /   0" + (i + 1) + " OF 05");
+    set(
+      "chapter",
+      i < 3
+        ? "1 EARTH   2 MOON   3 SUN"
+        : i === 3
+          ? "ARRAY   /   BERTH 07"
+          : "RETURN   /   EARTH",
+    );
+    $("assist").hidden = $("interact").hidden = false;
     set("task", legs[i][1]);
     set("brief", legs[i][2]);
     set("inventory", count + " / 3 PARTS FITTED");
+    if (live) $("burns").hidden = false;
     if (live) marker.classList.toggle("berth", i === 3);
   }
   function show(title, text, cta) {
@@ -327,22 +374,18 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     });
   }
   function action(key) {
-    if (["fly", "free", "map"].includes(state) && live) {
+    if (["fly", "free", "map"].includes(state)) {
       if (/^Digit[0123]$/.test(key)) {
-        diversion = Number(key.at(-1)) - 1;
-        if (state === "free") highlightPort();
-        lock = false;
-        if (state === "map") {
-          const selected = diversion;
-          if (review) {
-            mode("fly");
-            review = false;
-          } else begin(index);
-          diversion = selected;
-        }
+        selectPort(Number(key.at(-1)) - 1);
         return true;
       }
-      if (key === "KeyN") {
+      if (key === "KeyT" && state !== "map") {
+        if (state === "free" && diversion < 0) diversion = nearest(world());
+        tracking = !tracking;
+        lock = false;
+        return true;
+      }
+      if (key === "KeyN" && live) {
         survey.toggle();
         return true;
       }
@@ -353,6 +396,12 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
         return true;
       }
     }
+    if (key === "Burn" && state === "fly") {
+      tracking = true;
+      lock = false;
+      return true;
+    }
+    if (linked >= 0 && state === "fly" && key === "KeyX") return true;
     if (key === "KeyP") {
       if (state === "free") {
         title();
@@ -372,13 +421,13 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     }
     if (state === "free") return false;
     if (state === "title") {
-      if (key === "Enter") start();
+      if (key === "Enter" || key === "KeyO") start(key === "KeyO");
       return true;
     }
     if (state === "intro") {
       if (key === "Escape" || key === "Enter") {
         sound("stop");
-        openMap(0);
+        enterOrbit();
       }
       return true;
     }
@@ -394,24 +443,28 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       }
       return true;
     }
-    if (state === "done") {
-      if (key === "Enter") start();
-      return true;
-    }
     if (state === "lost") {
       if (key === "Enter" || key === "KeyR") begin(index, true);
       return true;
     }
     if (state !== "fly") return true;
+    if (linked >= 0 && key === "KeyM") return true;
     if (key === "KeyM") {
       openMap(index, true);
+      return true;
+    }
+    if (key === "KeyR" && linked >= 0) {
+      title();
       return true;
     }
     if (key === "KeyR") {
       begin(index, true);
       return true;
     }
-    if (key === "KeyF") lock = !lock;
+    if (key === "KeyF") {
+      lock = !lock;
+      tracking = false;
+    }
     if (key === "Enter" || key === "KeyX") capture();
     return /^(Digit[123]|KeyT|KeyF|KeyX|Enter)$/.test(key);
   }
@@ -421,7 +474,9 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       [...keys].some((k) => /^(Key[WASDBQE]|Arrow.*|Space|Control.*)$/.test(k))
     )
       lock = false;
-    if (!lock || (state === "free" && diversion < 0)) return;
+    if ([...keys].some((k) => /^(Key[JKLZ]|Comma)$/.test(k)))
+      tracking = lock = false;
+    if ((!lock && !tracking) || (state === "free" && diversion < 0)) return;
     const p = world(),
       j = diversion >= 0 ? diversion : legs[index][0],
       dest = diversion >= 0 ? ports[j] : p.clone().add(delta());
@@ -430,13 +485,73 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       pilot.aim.setFromRotationMatrix(
         new T.Matrix4().lookAt(p, target(), V(0, 1, 0)),
       );
+    if (tracking && !lock) {
+      // Bearing hold turns the ship only. The pilot controls each burn.
+      if (
+        !keys.has("KeyW") ||
+        [...keys].some((k) => /^(Key[ASDB]|Space|Control.*|Shift.*)$/.test(k))
+      )
+        return;
+      if (
+        V(0, 0, -1)
+          .applyQuaternion(pilot.rotation)
+          .dot(diff.clone().normalize()) < 0.55 &&
+        diff.length() > 5
+      )
+        return V();
+      return cruiseForce(diff, pilot.vel, survey.boost);
+    }
     return cruiseForce(diff, pilot.vel, survey.boost);
   }
   function tick(dt, cam) {
     const pWorld = world();
+    if (age >= 0) {
+      age += dt;
+      hub.update(elapsed, age, dockOrigin, dockRotation);
+      if (age < 2.4 && !hooks.nose?.()) {
+        const u = ease(age / 2.4);
+        cam.position.lerp(
+          V(0, 8, 25).applyQuaternion(pilot.rotation).add(pilot.pos),
+          1 - u,
+        );
+        cam.quaternion.slerp(pilot.rotation, 1 - u);
+        cam.rotateX(-0.16 * (1 - u));
+      }
+      if (age > 7.7 && !returning) {
+        returning = true;
+        if (state === "fly" && linked < 0) say("online");
+      }
+    }
+    if (linked >= 0) {
+      linked += dt;
+      hooks.power?.(0.12 + 0.88 * ease(linked / 5));
+      if (state === "fly") {
+        hooks.camera?.(dt);
+        if (linked > 1) say("saved");
+        set(
+          "brief",
+          linked < 5
+            ? "Restoring grid   " + Math.floor((100 * linked) / 5) + "%"
+            : "Shelters online. Keep flying or press R to return to the menu.",
+        );
+        set(
+          "condition",
+          1250 +
+            (survey?.score ?? 0) +
+            " XP   ·   " +
+            Math.round(elapsed) +
+            " S",
+        );
+        marker.hidden = true;
+        $("course").hidden = true;
+        if (live) survey.update(pWorld, dt, cam);
+        return;
+      }
+    }
+    if (index !== 3 || state !== "fly") hooks.camera?.(dt);
     if (live && ["fly", "free"].includes(state)) {
       survey.update(pWorld, dt, cam);
-      if (age >= 0) hub.update(elapsed + age, (age += dt));
+
       const nav =
         diversion >= 0 ? ports[diversion] : state === "fly" ? target() : null;
       $("course").hidden = !nav;
@@ -456,7 +571,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
               (state === "fly" ? "  /  0 Resume" : "")
             : "") +
             (diversion >= 0 ? "   ·   " : "") +
-            (lock ? "GUIDANCE" : "MANUAL") +
+            (lock ? "GUIDANCE" : tracking ? "BEARING HOLD" : "MANUAL") +
             "   " +
             angle +
             "°   /   " +
@@ -501,6 +616,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
           .add(pilot.pos);
       cam.quaternion.copy(pilot.rotation);
       if (carrier.visible) cam.rotateX(-0.16 * opening);
+      hooks.camera?.(dt);
     }
     if (pilot.impact)
       hull = Math.max(0, hull - Math.max(0, pilot.impact.speed - 1.5) * 4);
@@ -523,7 +639,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       modeOK = index !== 2 || infrared();
     ready = diversion < 0 && close && slow && modeOK;
     if (dist < 150 && index === 2) say("solar");
-    if (dist < 120 && index === 4) say("home");
+    if (dist < 120 && index === 4 && age > 9) say("home");
     if (
       live &&
       checkpoint &&
@@ -560,9 +676,13 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
           : "Press X in the green band twice to release both catches."
         : diversion >= 0
           ? "Exploring " + names[diversion] + ". Press 0 to resume the mission."
-          : dist > 400
-            ? "Drag to steer. W thrusts, B brakes. F guides you. Press M to divert."
-            : legs[index][2],
+          : index === 4 && age >= 0 && age < 9
+            ? "Collector locked. Scroll out and right-drag to follow the current. Fly home when ready."
+            : tracking
+              ? "Hold W to close in. Release to coast. B brakes. Drag to steer freely."
+              : dist > 400
+                ? "Hold to fly toward the marker. Release to coast, or steer freely with the mouse."
+                : legs[index][2],
     );
     if (!ready) {
       reading = false;
@@ -572,16 +692,34 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     if (reading) scan += dt;
     if (scan >= 1.4) {
       if (index < 3) {
-        count = index + 1;
         sound("collect");
-        openMap(index + 1);
+        collected.add(index);
+        count = collected.size;
+        const next = [0, 1, 2].find((i) => !collected.has(i)) ?? 3;
+        const part = index;
+        if (part === 2) hooks.visibleLight?.();
+        scenes[legs[part][0]].world = null;
+        begin(next);
+        if (next === 3) say("dock");
+        else if (part === 0 && next === 1) say("moon");
+        else if (part === 1 && next === 2) say("shield");
       } else if (index === 3) {
-        mode("power");
+        dockOrigin = pilot.pos.clone();
+        dockRotation = pilot.rotation.clone();
+        age = 0;
+        hub.update(elapsed, 0, dockOrigin, dockRotation);
+        begin(4);
         sound("activation");
         say("power");
         hooks.visibleLight?.();
       } else {
-        mode("relight");
+        linked = 0;
+        lock = tracking = reading = false;
+        if (live) $("burns").hidden = true;
+        set("chapter", "MISSION COMPLETE");
+        set("task", "A new dawn");
+        $("assist").hidden = $("interact").hidden = true;
+        $("sync").hidden = true;
         sound("victory");
       }
       return;
@@ -602,7 +740,15 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
         (solar ? "   /   HEAT " + Math.floor(heat) + "%" : ""),
     );
     $("condition").classList.toggle("hot", heat > 70 || hull < 40);
-    set("assist", lock ? "F   Release guidance" : "F   Guide to target");
+    set(
+      "assist",
+      tracking
+        ? "T   Release bearing"
+        : lock
+          ? "F   Release guidance"
+          : "T   Aim at target",
+    );
+    if (live) $("assist").dataset.key = lock ? "KeyF" : "KeyT";
     $("interact").disabled = (!ready && !(close && slow && !modeOK)) || reading;
     if (live)
       $("interact").dataset.key = close && slow && !modeOK ? "KeyI" : "KeyX";
@@ -652,7 +798,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
         return { launch: true, time: clock };
       }
       if (clock >= 18) {
-        openMap(0);
+        enterOrbit();
         return;
       }
       const s = clock - 8;
@@ -673,46 +819,6 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
         s,
       );
     }
-    if (state === "power") {
-      hub.update(elapsed + clock, clock, pilot.pos, pilot.rotation);
-      set(
-        "shotName",
-        clock < 2.3
-          ? "07   /   DOCKING"
-          : clock < 7.7
-            ? "ARRAY   /   CHARGING"
-            : "EXTRACTOR   /   ONLINE",
-      );
-      const u = ease(clock / 11);
-      if (clock > 14) {
-        age = clock;
-        openMap(4);
-        return;
-      }
-      return frame(
-        [-340 + 930 * u, 118 + 325 * u, -1472 + 385 * u],
-        [-340, 110, -1510 - 325 * u],
-        48 + 10 * u,
-      );
-    }
-    if (state === "relight") {
-      set("shotName", "EARTH   /   GRID RESTORATION");
-      hooks.power?.(0.12 + 0.88 * ease(clock / 5));
-      if (clock > 1) say("saved");
-      if (clock > 7) {
-        mode("done");
-        show(
-          "A new dawn",
-          "All three parts recovered. Collector 07 is docked. The shelters have power again. Flight time " +
-            Math.ceil(elapsed) +
-            " s.  " +
-            (1250 + (survey?.score ?? 0)) +
-            " XP",
-          "Launch again",
-        );
-      }
-      return frame([20 + clock * 3, 0, 20], [20, -19, -80], 56, clock);
-    }
   }
   return {
     begin,
@@ -722,7 +828,11 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
     tick,
     direct,
     get fitted() {
-      return state === "fly" && index < 4 ? count : state === "free" ? 0 : -1;
+      return state === "fly" && index < 4
+        ? collected
+        : state === "free"
+          ? 0
+          : -1;
     },
     get online() {
       return age >= 0;
@@ -731,7 +841,7 @@ export function expedition(scenes, pilot, travel, infrared, hooks = {}) {
       return survey?.boost;
     },
     cancel() {
-      lock = false;
+      tracking = lock = false;
     },
     get paused() {
       return ["title", "lost", "map", "done"].includes(state);

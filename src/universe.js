@@ -81,8 +81,8 @@ export function course(p, dest, site, local) {
   const far = site !== start || q.length() > (site === 2 ? 3600 : 340);
   if (start === 1 && site !== 1 && q.y < 145 && q.length() < 700)
     return origins[1].clone().add(V(-19, 220, -8));
-  if (start === 0 && site !== 0 && q.length() < 90 && q.y < 37)
-    return origins[0].clone().add(V(-10, 72, -24));
+  if (start === 0 && site !== 0 && q.length() < 320 && q.y < 150)
+    return origins[0].clone().add(V(-100, 215, 15));
   if (site === 1 && far) return origins[1].clone().add(V(-19, 245, 42));
   if (site === 0 && far) return origins[0].clone().add(V(10, 110, 55));
   if (site === 2 && far) return origins[2].clone().add(V(-145, 110, 140));

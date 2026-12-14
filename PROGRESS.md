@@ -60,3 +60,9 @@ The 962 × 603 browser reported Radeon 780M, 749 ms to launch readiness on a war
 ## Round 15 — Terrain and controls
 
 Reviewed the blended terrain in free flight, confirmed the lunar cooling reward with manual aiming and turned around during an Earth departure. Updated the bearing indicator, capped manual thrust near cruise speed, and split the renderer and Three.js core into cacheable build chunks. Repeated the six captures, both controls and all checks. The production build completed without warnings.
+
+## Player-controlled campaign
+
+Play mission now starts in orbit. The prologue is optional. All three salvage jobs are available immediately, with individual inventory state and an optional chart. Manual burns, braking, heading hold, precision input, camera orbit and zoom remain usable during flight. Extraction and grid restoration run alongside piloting. Added a fallback timer for delayed browser display callbacks.
+
+Tested the shield first, coasting, collision damage and a lunar retry. The Earth-to-Sun course initially intersected an orbital bus. Raised the departure waypoint, cleared the array with full hull and finished in wheel, inverter, shield order. Tested camera zoom during extraction and thrust after restoring power. All 22 automated tests passed and the production build succeeded.

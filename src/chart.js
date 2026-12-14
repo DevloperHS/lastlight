@@ -7,7 +7,10 @@ const points = [
 ];
 const $ = (id) => document.getElementById(id);
 const items = ["Guidance wheel", "Heat shield", "Inverter"];
-export function chart(i, count, review) {
+export function chart(i, collected, review) {
+  const fitted = (j) => collected.has(j) || (j === 3 && i === 4);
+  const available = (j) =>
+    j < 3 || (collected.size === 3 && (j === 3 || i === 4));
   $("mapTitle").textContent = [
     "Recover the wheel",
     "Collect the shield",
@@ -17,17 +20,20 @@ export function chart(i, count, review) {
   ][i];
   $("mapStatus").textContent =
     "FLIGHT MAP  /  " +
-    (review ? "CURRENT COURSE" : "ROUTE UNLOCKED") +
+    (collected.size < 3 ? "SALVAGE" : "GRID RESTORATION") +
     "   ·   " +
-    (i + 1) +
-    " / 5";
-  $("mapText").textContent = [
-    "Three parts are missing from Collector 07. The guidance wheel broke free beside the cargo bay. Recover it to decode the next location.",
-    "The wheel points to a heat shield at the lunar foundry. Approach the service pallet above the tanks.",
-    "The shield lets you enter the inner swarm. Use infrared at the relay and release the inverter catches.",
+    collected.size +
+    " / 3 PARTS FITTED";
+  const brief = [
+    "The wheel is drifting beside the cargo bay in Earth orbit.",
+    "Look above the tanks at the lunar foundry for the folded shield.",
+    "Use infrared at the solar relay to release both inverter catches.",
     "The last collector is repaired. Fly it into the marked square between the docked satellites.",
     "The extractor is running. Take the link back to Earth and reconnect the shelter grid.",
   ][i];
+  $("mapText").textContent =
+    (collected.size < 3 ? "Choose any missing part with 1, 2 or 3. " : "") +
+    brief;
   $("plot").textContent = review
     ? "Resume flight"
     : "Plot course  ›  " + points[i][2];
@@ -35,9 +41,11 @@ export function chart(i, count, review) {
     .map(
       (name, j) =>
         '<span class="' +
-        (j < count ? "fitted" : "") +
+        (fitted(j) ? "fitted" : "") +
         '">' +
-        (j < count ? "✓ " : "□ ") +
+        (fitted(j) ? "✓ " : "□ ") +
+        (j + 1) +
+        " · " +
         name +
         "</span>",
     )
@@ -50,20 +58,22 @@ export function chart(i, count, review) {
         " " +
         y +
         ')" opacity="' +
-        (j <= i ? 1 : 0.35) +
+        (available(j) ? 1 : 0.35) +
         '"><circle r="' +
         (j === i ? 11 : 6) +
         '" fill="#08131f" stroke="' +
-        (j === i ? "#ffbf73" : "#7dd6c3") +
+        (j === i ? "#ffbf73" : fitted(j) ? "#7dd6c3" : "#e5eef9") +
         '" stroke-width="2"/><text y="' +
         (j === 4 || j === 2 ? 40 : -25) +
         '" text-anchor="middle">' +
-        (j <= i ? name : "LOCKED") +
+        (available(j)
+          ? (fitted(j) ? "✓ " : "") + (j < 3 ? j + 1 + " · " : "") + name
+          : "LOCKED") +
         "</text></g>",
     )
     .join("");
   Array.from($("roads").children).forEach((path, j) =>
-    path.setAttribute("class", j < i ? "old" : j === i ? "next" : ""),
+    path.setAttribute("class", fitted(j) ? "old" : j === i ? "next" : ""),
   );
   navigate(i, review ? 1 : 0);
 }

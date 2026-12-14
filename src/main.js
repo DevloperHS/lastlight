@@ -317,10 +317,33 @@ function approachFlight(name) {
     pilot.reset();
   } else view(0);
 }
+let zoom = 1,
+  desired = 1,
+  yaw = 0,
+  pitch = 0,
+  orbiting = false;
+function resetView() {
+  zoom = desired = 1;
+  yaw = pitch = 0;
+}
+function adjustCamera(dt) {
+  if (nose) return;
+  zoom = T.MathUtils.damp(zoom, desired, 7, dt);
+  if (zoom === 1 && !yaw && !pitch) return;
+  const turn = new T.Quaternion().setFromEuler(
+    new T.Euler(pitch, yaw, 0, "YXZ"),
+  );
+  const offset = cam.position.clone().sub(pilot.pos).applyQuaternion(turn);
+  const initial = cam.quaternion.clone().premultiply(turn);
+  cam.position.copy(pilot.pos).addScaledVector(offset, zoom);
+  cam.lookAt(pilot.pos);
+  cam.quaternion.slerp(initial, Math.min(1, 1 / zoom));
+}
 const mission = expedition(
   scenes,
   pilot,
   (id) => {
+    resetView();
     pilot.assist = true;
     if (ir) {
       ir = false;
@@ -338,6 +361,11 @@ const mission = expedition(
   },
   () => ir,
   {
+    camera: adjustCamera,
+    releaseBurn() {
+      keys.delete("KeyW");
+      keys.delete("ArrowUp");
+    },
     attach: (module) => vehicle.add(module),
     nose: () => nose,
     origin: () => origins[site],
@@ -362,7 +390,10 @@ function action(key) {
     toggleVoice();
     return;
   }
-  if (mission.action(key)) return;
+  if (mission.action(key)) {
+    if (!offline && !mission.paused) schedule();
+    return;
+  }
   if (mission.paused && key !== "KeyH") return;
   if (mission.active && key === "KeyU") return;
   if (!seamless && key === "KeyT")
@@ -376,13 +407,27 @@ function action(key) {
   if (key === "KeyU") $("main").hidden = !$("main").hidden;
   if (key === "KeyC") nose = !nose;
   if (key === "KeyH") $("aside").hidden = !$("aside").hidden;
-  if (key === "KeyL") link = !link;
+  if (key === "Home") resetView();
+  if (key === "KeyO") link = !link;
   if (key === "KeyI") {
     ir = !ir;
     radiator.emissive.set(ir ? 0xff6214 : 0);
   }
 }
-document.querySelectorAll("button").forEach(
+document.querySelectorAll("[data-hold]").forEach((el) => {
+  const key = el.dataset.hold;
+  el.onpointerdown = (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    if (key === "KeyW") mission.action("Burn");
+    keys.add(key);
+  };
+  el.onlostpointercapture =
+    el.onpointercancel =
+    el.onpointerup =
+      () => keys.delete(key);
+});
+document.querySelectorAll("button[data-key]").forEach(
   (el) =>
     (el.onclick = () => {
       action(el.dataset.key);
@@ -396,12 +441,24 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => keys.clear();
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onwheel = (e) => {
+  if (mission.cinematic || nose) return;
+  e.preventDefault();
+  desired = T.MathUtils.clamp(desired * Math.exp(e.deltaY * 0.0018), 1, 160);
+};
 canvas.onpointerdown = (e) => {
+  orbiting = e.button === 2;
   drag = true;
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointerup = () => (drag = false);
 canvas.onpointermove = (e) => {
+  if (drag && orbiting) {
+    yaw -= e.movementX * 0.005;
+    pitch = T.MathUtils.clamp(pitch - e.movementY * 0.005, -1.47, 1.47);
+    return;
+  }
   if (drag) mission.cancel?.();
   if (drag && !mission.paused && !mission.cinematic)
     pilot.aim.multiply(
@@ -413,21 +470,36 @@ canvas.onpointermove = (e) => {
 let pad, playStart;
 let due = 0,
   first = true;
+// A visible embedded browser can stall its animation callbacks while the
+// host window is unfocused. Race a single fallback timer against the next
+// display frame. Cancel the loser and share the same draw deadline.
+let raf, watchdog;
 function schedule() {
-  requestAnimationFrame((now) => {
-    if (document.hidden || now < due - 1) {
+  clearTimeout(watchdog);
+  cancelAnimationFrame(raf);
+  if (document.hidden) return;
+  const run = () => {
+    clearTimeout(watchdog);
+    cancelAnimationFrame(raf);
+    if (document.hidden) return;
+    const now = performance.now();
+    if (now < due - 1) {
       schedule();
       return;
     }
     const gap = 1000 / pacing.fps;
     due = Math.max(due + gap, now + gap * 0.55);
     tick(now);
-  });
+  };
+  raf = requestAnimationFrame(run);
+  if (!mission.paused)
+    watchdog = setTimeout(run, Math.max(4, due - performance.now() + 5));
 }
 document.addEventListener("visibilitychange", () => {
   prev = performance.now();
   due = 0;
   keys.clear();
+  schedule();
   if (document.hidden) audio(site, 0, false, null, true, null);
 });
 function tick(now) {
@@ -486,7 +558,7 @@ function tick(now) {
             Math.hypot(pilot.pos.x, pilot.pos.z) > 660 ||
             pilot.pos.y > 400)));
     if (far) active.world.reset();
-    pilot.loaded = !!fit && mission.fitted >= 0;
+    pilot.loaded = !!fit && mission.fitted !== -1;
     fit?.(mission.fitted);
     const thrust = pilot.step(
       dt,
@@ -626,7 +698,6 @@ if (params.has("study")) {
     mission.title();
     setTimeout(() => {
       if (mission.paused && first) {
-        pad ??= launch();
         scenes[0].load();
         render(0, true);
       }
