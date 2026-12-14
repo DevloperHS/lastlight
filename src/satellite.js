@@ -11,6 +11,7 @@ import {
   radiator,
 } from "./kit";
 import { weld, line, strut, foil, skin } from "./fabrication";
+import { contact } from "./orbitContacts";
 
 // Separate seeded stream so assembly changes do not change the Moon's rocks.
 let seed = 7051;
@@ -224,11 +225,28 @@ function repeat(parent, template, n) {
     return instance;
   });
 }
-export function satellite(parent) {
+export function satellite(parent, colliders = []) {
   models ??= { core: computer(), panel: wingBay(), fin: heatExchanger() };
   parent.add(models.core.clone());
   const wings = repeat(parent, models.panel, 16);
   const fins = repeat(parent, models.fin, 6);
+  contact(
+    colliders,
+    parent,
+    "Satellite bus",
+    V(0, 0, 0.13),
+    V(2.1, 2.32, 1.16),
+  );
+  // Each panel has a rigid frame that receives the same matrix as the
+  // rendered instance, so even partially folded arrays move with their hinges.
+  const frames = Array.from({ length: 22 }, (_, i) => {
+    const frame = new T.Object3D();
+    frame.matrixAutoUpdate = false;
+    parent.add(frame);
+    if (i < 16) contact(colliders, frame, "Solar wing", V(), V(2, 3.41, 0.056));
+    else contact(colliders, frame, "Radiator", V(), V(1.845, 1.645, 0.068));
+    return frame;
+  });
   const orientation = new T.Matrix4(),
     skew = new T.Matrix4();
   const anchor = V(),
@@ -237,6 +255,9 @@ export function satellite(parent) {
   function attach(parts, index) {
     orientation.setPosition(center.copy(anchor).add(half));
     parts.forEach((m) => m.setMatrixAt(index, orientation));
+    const frame = frames[(parts === wings ? 0 : 16) + index];
+    frame.matrix.copy(orientation);
+    frame.matrixWorldNeedsUpdate = true;
     anchor.addScaledVector(half, 2);
   }
   let previous;

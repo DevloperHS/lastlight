@@ -12,6 +12,7 @@ import {
   pattern,
 } from "./kit";
 import { weld, skin, strut, line } from "./fabrication";
+import { beforeMerge } from "./lunarContacts";
 
 // Meter-scale fabricated plant. All pipe racks terminate in service modules.
 const beam = mat(0x737578, 0.66, 0.56);
@@ -405,12 +406,13 @@ export function refinery(scene, truss) {
       box(p, graphite, x, 2.23, z, 0.17, 3.71, 4.03);
     box(p, graphite, 6.47, 1.89, z, 0.45, 2.12, 1.72);
   }
+  beforeMerge(scene, p, "Factory");
   weld(p);
   batch(scene, new T.BoxGeometry(7, 0.13, 4), cell, 420, (o, i) => {
     o.position.set(7 + (i % 21) * 7.5, 1.48, -98 - Math.floor(i / 21) * 6);
     o.rotation.x = 0.4;
-  });
+  }).userData.solid = "Solar array";
   batch(scene, new T.BoxGeometry(0.32, 1.78, 0.32), alloy, 420, (o, i) =>
     o.position.set(7 + (i % 21) * 7.5, 0.61, -98 - Math.floor(i / 21) * 6),
-  );
+  ).userData.solid = "Array support";
 }

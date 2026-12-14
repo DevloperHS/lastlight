@@ -45,9 +45,15 @@ export function cockpit() {
   }
   window.addEventListener("keydown", start, { once: true });
   window.addEventListener("pointerdown", start, { once: true });
-  return (site, thrust, covered) => {
+  return (site, thrust, covered, impact) => {
     if (!ctx) return;
     const t = ctx.currentTime;
+    if (impact) {
+      const volume = Math.min(0.32, 0.045 * impact.speed);
+      ping(112, 0.25, volume);
+      ping(314, 0.085, volume * 0.48);
+      ping(57, 0.38, volume * 0.7);
+    }
     burst.gain.setTargetAtTime(thrust ? 0.24 : 0, t, 0.039);
     if (t > next) {
       ping(2700, 0.009, 0.048);

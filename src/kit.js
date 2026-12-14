@@ -55,17 +55,18 @@ export const rand = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 export const cell = mat(0xffffff, 0.18, 0.58);
 cell.envMapIntensity = 0.23;
-cell.map = pattern(1024, 512, (c) => {
-  c.fillStyle = "#8996a6";
-  c.fillRect(0, 0, 1024, 512);
-  for (let x = 0; x < 64; x++)
-    for (let y = 0; y < 32; y++) {
-      c.fillStyle = ["#15233c", "#142445", "#10203a", "#1b2944"][
-        Math.floor(rand() * 4)
-      ];
-      c.fillRect(x * 16, y * 16, 15, 15);
-    }
-  c.fillStyle = "#c9b481";
-  for (let i = 0; i < 1024; i += 128) c.fillRect(i, 0, 3, 512);
-  for (let i = 0; i < 512; i += 128) c.fillRect(0, i, 1024, 3);
-});
+if (typeof document !== "undefined")
+  cell.map = pattern(1024, 512, (c) => {
+    c.fillStyle = "#8996a6";
+    c.fillRect(0, 0, 1024, 512);
+    for (let x = 0; x < 64; x++)
+      for (let y = 0; y < 32; y++) {
+        c.fillStyle = ["#15233c", "#142445", "#10203a", "#1b2944"][
+          Math.floor(rand() * 4)
+        ];
+        c.fillRect(x * 16, y * 16, 15, 15);
+      }
+    c.fillStyle = "#c9b481";
+    for (let i = 0; i < 1024; i += 128) c.fillRect(i, 0, 3, 512);
+    for (let i = 0; i < 512; i += 128) c.fillRect(0, i, 1024, 3);
+  });

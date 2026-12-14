@@ -1,5 +1,5 @@
 import { T, V, put, pattern } from "./kit";
-import { ground } from "./regolith";
+
 import { inspectionCraft } from "./fabrication";
 export function drone() {
   const craft = new T.Group();
@@ -30,20 +30,30 @@ export function drone() {
     obj.visible = false;
     return { obj, life: 0, dir: V() };
   });
-  let index = 0;
+  let index = 0,
+    shake = 0,
+    cooldown = 0;
+  const spin = V();
   return {
     craft,
     vel,
     pos,
     rotation,
     aim,
+    assist: true,
+    impact: null,
     reset() {
+      spin.setScalar(0);
+      shake = cooldown = 0;
+      this.impact = null;
       aim.copy(rotation);
       follow.copy(rotation);
       rollRate = 0;
       for (const j of jets) j.life = 0;
     },
-    step(dt, keys, cam, nose, site) {
+    step(dt, keys, cam, nose, site, world) {
+      this.impact = null;
+      cooldown -= dt;
       const k = (...names) => Number(names.some((n) => keys.has(n)));
       const axis = V(
         k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft"),
@@ -58,18 +68,39 @@ export function drone() {
           new T.Quaternion().setFromAxisAngle(V(0, 0, 1), rollRate * dt),
         )
         .normalize();
+      if (spin.lengthSq() > 1e-7) {
+        aim.premultiply(
+          new T.Quaternion().setFromAxisAngle(
+            spin.clone().normalize(),
+            spin.length() * dt,
+          ),
+        );
+        spin.multiplyScalar(Math.exp(-5 * dt));
+      }
       rotation.slerp(aim, 1 - Math.exp(-11 * dt));
       follow.slerp(rotation, 1 - Math.exp(-9 * dt));
       const accel = axis
         .clone()
         .applyQuaternion(rotation)
         .multiplyScalar(site === 2 ? 80 : 5);
-      pos.addScaledVector(vel, dt).addScaledVector(accel, 0.5 * dt * dt);
-      vel.addScaledVector(accel, dt);
-      const floor = site === 1 ? ground(pos.x, pos.z) + 1.24 : 0;
-      if (site === 1 && pos.y < floor) {
-        pos.y = floor;
-        vel.y = Math.max(0, vel.y);
+      if (keys.has("KeyB") && dt > 0) {
+        accel
+          .copy(vel)
+          .multiplyScalar(
+            -Math.min(
+              1 / dt,
+              (site === 2 ? 80 : 5) / Math.max(vel.length(), 1e-9),
+            ),
+          );
+        axis.copy(accel).applyQuaternion(rotation.clone().invert()).normalize();
+      }
+      if (site === 1 && !this.assist) accel.y -= 1.62;
+      const hit = world.advance(pos, vel, rotation, accel, dt);
+      if (hit && hit.speed > 0.24 && cooldown <= 0) {
+        this.impact = hit;
+        shake = Math.min(0.047, 0.005 * hit.speed);
+        spin.addScaledVector(hit.torque, Math.min(2, hit.speed * 0.18));
+        cooldown = 0.23;
       }
       craft.position.copy(pos);
       craft.quaternion.copy(rotation);
@@ -108,6 +139,10 @@ export function drone() {
         cam.rotateX(-0.032 + Math.sin(clock * 0.39) * 0.002);
         cam.rotateZ(0.018 * Math.sin(clock * 0.23) - 0.024 * rollRate);
       }
+      if (world.camera(pos, cam.position) < 1.62) craft.visible = false;
+      cam.rotateX(shake * Math.cos(clock * 73));
+      cam.rotateZ(shake * 0.7 * Math.sin(clock * 52));
+      shake *= Math.exp(-10 * dt);
       return axis.lengthSq() || Math.abs(roll);
     },
   };

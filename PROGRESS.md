@@ -38,3 +38,7 @@ Subdivided and textured larger rock fragments, clustered rubble and darkened roc
 Converted rock reflectance to grayscale and increased the angular footprint of the glints. Fixed capture routing and numeric round ordering for two-digit rounds. All 13 checks passed including an edge-to-centre ratio of 0.325 and zero differing pixels in both star controls. Build passed with a bundle-size advisory. Reviewed the six-view layout and the lunar recording in the Codex browser. Distant mountains remain soft, assembly surfaces look unusually clean in close-up and light probes are static.
 
 The recording finished in 96 seconds. FFprobe verified 3,600 H.264 frames at 1920×1080, 60 fps, 45,079,700 bps and 60 seconds each of video and AAC audio. Reviewed the exported frame sheet and launch strip in Codex and returned to live flight with no console errors.
+
+## Interactive collision physics
+
+Added moving and static contact volumes across three sites, swept drone contacts, terrain landing, braking, switchable lunar compensation, cockpit feedback, chase-camera retraction and repeatable approaches. In the Codex browser the stage, solar wing, moving rover, passing collector and ground all registered impacts. Seven automated tests cover thin surfaces, deflection, moving contacts, teleport resets, camera obstruction, coasting and landing. The earlier film is a scripted camera flight and does not demonstrate the interactive contact model.

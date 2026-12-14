@@ -1,3 +1,5 @@
+import { contacts } from "./contacts";
+import { ground } from "./regolith";
 import { study } from "./study";
 import { optics, reflectionProbe } from "./optics";
 import { direct } from "./director";
@@ -87,6 +89,7 @@ await surfacesReady;
 const lens = optics(renderer, movie);
 for (const site of [0, 1])
   reflectionProbe(renderer, backdrop, scenes[site].scene, site);
+let notice = 0;
 let site = 0,
   t = 0,
   nose = false,
@@ -136,6 +139,9 @@ function view(i, u = 0) {
   pilot.rotation.copy(cam.quaternion);
   pilot.vel.setScalar(0);
   pilot.reset();
+  scenes[site].world?.reset();
+  notice = 0;
+  $("#impact").textContent = "";
 
   $("#alt").textContent = names[site];
   document
@@ -153,7 +159,7 @@ function size(w = innerWidth, h = innerHeight) {
 }
 function render(dt, clean = false, mask = false) {
   const { scene, update } = scenes[site];
-  update(t, link && !clean);
+  if (clean || params.has("study")) update(t, link && !clean);
   if (clean) pilot.craft.visible = false;
   const front = cam.getWorldDirection(V());
   const halfDiagonal = Math.atan(
@@ -185,7 +191,31 @@ function render(dt, clean = false, mask = false) {
   }
   lens.end(cam, site);
 }
+function approachFlight(name) {
+  // Repeatable approaches use the ordinary flight loop and remain steerable.
+  const approach = {
+    stage: [0, [-24, 0, -39], [-24, 0, -66], 9],
+    wing: [0, [47, -7, -92], [47, -7, -132], 15],
+    rover: [1, [-14.5, 1.65, 24], [-14.5, 1.65, 0], 7],
+    ground: [1, [-9, 9, 24], [-9, 6, 0], 0],
+    transit: [2, [-13, -1, -830], [-13, -1, -930], 50],
+  }[name];
+  if (Array.isArray(approach)) {
+    const [id, from, to, speed] = approach;
+    t = 0;
+    view(id * 2);
+    cam.position.set(...from);
+    cam.lookAt(V(...to));
+    pilot.pos.copy(cam.position);
+    pilot.rotation.copy(cam.quaternion);
+    cam.getWorldDirection(pilot.vel).multiplyScalar(speed);
+    pilot.assist = name !== "ground";
+    pilot.reset();
+  } else view(0);
+}
 function action(key) {
+  if (key === "KeyT") approachFlight(["stage", "rover", "transit"][site]);
+
   if (/^Digit[1-3]$/.test(key)) {
     $("#fade").style.opacity = 1;
     setTimeout(() => {
@@ -194,7 +224,11 @@ function action(key) {
       $("#fade").style.opacity = 0;
     }, 190);
   }
-  if (key === "KeyR") view(site * 2);
+  if (key === "KeyG" && site === 1) pilot.assist = !pilot.assist;
+  if (key === "KeyR") {
+    pilot.assist = true;
+    view(site * 2);
+  }
   if (key === "KeyU") $("main").hidden = !$("main").hidden;
   if (key === "KeyC") nose = !nose;
   if (key === "KeyH") $("aside").hidden = !$("aside").hidden;
@@ -269,12 +303,26 @@ function tick(now) {
   const dt = Math.max(0, Math.min(0.1, (now - prev) * 0.001));
   prev = now;
   t += dt;
-  const thrust = pilot.step(dt, keys, cam, nose, site);
+  const active = scenes[site];
+  active.update(t, link);
+  active.world ??= contacts(active.scene, site === 1 ? ground : null);
+  const thrust = pilot.step(dt, keys, cam, nose, site, active.world);
+  if (pilot.impact) {
+    notice = 1.65;
+    $("#impact").textContent =
+      "CONTACT  /  " +
+      pilot.impact.label +
+      "  ·  " +
+      pilot.impact.speed.toFixed(1) +
+      " M/S";
+  }
+  if ((notice -= dt) <= 0) $("#impact").textContent = "";
   audio(
     site,
     thrust,
     (site === 0 && pilot.pos.x < -15) ||
       (site === 1 && pilot.pos.x > 12 && pilot.pos.y < 10),
+    pilot.impact,
   );
   render(dt);
   $("#clock").textContent = new Date(t * 1000).toISOString().slice(11, 19);
@@ -283,7 +331,8 @@ function tick(now) {
     "   /   " +
     pilot.vel.length().toFixed(2) +
     " M/S" +
-    (thrust ? "   RCS" : "");
+    (thrust ? "   RCS" : "") +
+    (site === 1 ? (pilot.assist ? " · HOVER" : " · LUNAR G") : "");
   schedule();
 }
 $("main").hidden =
@@ -349,7 +398,7 @@ if (params.has("study")) {
     render(0, true);
   });
 } else {
-  view(0);
+  approachFlight(params.get("contact"));
   if (bench) size(1920, 1080);
   else {
     size();

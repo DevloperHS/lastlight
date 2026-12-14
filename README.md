@@ -14,6 +14,9 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | Space / Ctrl | Accelerate up / down |
 | Drag | Aim |
 | Q / E | Roll |
+| B | Hold for counterthrust until stopped |
+| G | Toggle lunar gravity compensation. HOVER cancels gravity, LUNAR G enables 1.62 m/s² downward acceleration. |
+| T | Begin a steerable impact approach at this site |
 | R | Return to the current site and stop |
 | 1 / 2 / 3 | Earth orbit / lunar factory / inner swarm |
 | C / I | Toggle nose camera / infrared |
@@ -21,7 +24,13 @@ Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL tha
 | U | Hide or restore the instruments |
 | H | Toggle the flight guide |
 
-Release thrust to coast. Apply opposing thrust to slow down. The drone does not automatically avoid structures. Look away from illuminated objects in nose view to let the camera adapt.
+Release thrust to coast. Apply opposing thrust to slow down. The drone rebounds or slides when it contacts hardware and ground. The cockpit reports relative normal speed at impact. The chase camera shortens its boom near a wall. Press T to try a collision with the stage, rover or passing collector on sites 1, 2 or 3. Direct approaches also work with `/?contact=stage`, `wing`, `rover`, `ground` or `transit`. Look away from illuminated objects in nose view to let the camera adapt.
+
+## Contact model
+
+`contacts.js` sweeps spheres attached to the drone against oriented boxes in the obstacle’s translating frame. It samples the regolith height field along each path. The response applies restitution, friction and a damped attitude kick. The next collision uses the remaining portion of the frame. External bodies stay on prescribed paths. They do not deform or receive impulses. Thin antennae, fine pipework and small stones can lack contact shapes. Rotation is sampled per frame. Terrain contacts approximate the rendered mesh. The Sun and planetary backgrounds are sky layers.
+
+Run `node --test scripts/contacts.test.js` for contact tests independently of the image checks.
 
 ## Design
 

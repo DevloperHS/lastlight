@@ -14,6 +14,7 @@ import {
 } from "./kit";
 import { weld, line, amber } from "./fabrication";
 import { coils, slope } from "./physics";
+import { beforeMerge } from "./lunarContacts";
 
 const web = mat(0x666767, 0.53, 0.62);
 const insulation = mat(0x211f1c, 0.18, 0.71);
@@ -199,6 +200,7 @@ function viaduct(scene, rail) {
       ).rotation.x = Math.PI / 2;
     }
   }
+  beforeMerge(scene, structure, "Rail deck");
   weld(structure);
   const piers = group(scene);
   for (let i = 0; i < coils.length; i += 2) {
@@ -241,6 +243,7 @@ function viaduct(scene, rail) {
       if (j) box(piers, web, 0, (y * j) / bays, z, 2 * a, 0.27, 0.7);
     }
   }
+  beforeMerge(scene, piers, "Rail pier");
   weld(piers);
 }
 

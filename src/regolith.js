@@ -368,7 +368,7 @@ export function regolith(scene) {
   const color = new T.Color();
   for (let family = 0; family < 8; family++) {
     const large = family < 3;
-    batch(
+    const shards = batch(
       scene,
       shard(family),
       large ? stone : rocks,
@@ -407,6 +407,7 @@ export function regolith(scene) {
         b.setColorAt(i, color.setScalar(0.19 + 0.57 * rand()));
       },
     );
+    if (large) shards.userData.solid = "Rock";
   }
   return mat(0x898680, 0, 0.96);
 }

@@ -6,8 +6,18 @@ import { rings, angle, orbit } from "./physics";
 // Keep the gaps between blankets open even on the instanced orbital shells.
 function collector(near) {
   const sections = [];
+  // Form tight boxes around each mechanical assembly in collector space.
+  // A single enclosing box would block the empty corners of the cross.
+  const shapes = [];
+  let bounds;
+  function assembly(label) {
+    bounds = new T.Box3();
+    shapes.push({ label, bounds });
+  }
   function plate(x, y, z, w, h, d, mask = 1, twist = 0) {
     const g = new T.BoxGeometry(w, h, d).rotateZ(twist).translate(x, y, z);
+    g.computeBoundingBox();
+    bounds.union(g.boundingBox);
     g.setAttribute(
       "finish",
       new T.BufferAttribute(
@@ -17,11 +27,13 @@ function collector(near) {
     );
     sections.push(g);
   }
+  assembly("Collector bus");
   plate(0, 0, 0, 4.5, 5.8, 4.2);
   plate(0.46, 0.17, 1.8, 2.85, 3.96, 1.73);
   const n = near ? 8 : 3;
   const step = 32 / n;
   for (const s of [-1, 1]) {
+    assembly("Collector wing");
     plate(18 * s, 0, 0, 32, 0.32, 0.37);
     for (let i = 0; i < n; i++) {
       const x = s * (2.65 + (i + 0.5) * step);
@@ -34,23 +46,29 @@ function collector(near) {
         plate(x + 0.5 * step, 0, 0, 0.53, 0.76, 0.41);
       }
     }
+    assembly("Collector radiator");
     plate(0.45 * s, s * 6.4, 0, 1.37, 7.1, 3.1, 2);
     plate(0.45 * s, s * 9.8, 0, 2.64, 0.36, 3.3, 2);
     if (near) {
-      plate(2.54 * s, 0.49, 0, 0.65, 2.1, 2.52);
       plate(1.72 * s, 6.8 * s, 0.4, 0.18, 7.3, 0.15);
       plate(1.22 * s, 10.58 * s, 0.4, 2.13, 0.26, 0.3);
       plate(0, s * 4.4, 0.21, 0.16, 4.38, 0.18, 1, -0.73);
       for (let k = 0; k < 4; k++) {
         plate(0.46 * s, (3.5 + k * 1.65) * s, 0.1, 1.71, 0.14, 3.42);
       }
+      assembly("Collector mount");
+      plate(2.54 * s, 0.49, 0, 0.65, 2.1, 2.52);
     }
   }
   if (near) {
+    assembly("Collector mast");
     plate(-2.28, 5.82, 0.3, 0.14, 7.9, 0.14);
+    assembly("Collector antenna");
     plate(-2.28, 9.6, 0.3, 1.19, 0.88, 0.87);
     plate(-2.28, 10.48, 0.3, 2.4, 0.18, 1.7);
+    assembly("Collector mast");
     plate(0.35, -11.7, 0, 0.12, 4.7, 0.15);
+    assembly("Collector antenna");
     plate(0.35, -13.3, 0, 2.9, 0.13, 0.15);
   }
   if (!near) {
@@ -61,7 +79,7 @@ function collector(near) {
     );
     sections.push(g);
   }
-  return mergeGeometries(sections);
+  return { geometry: mergeGeometries(sections), shapes };
 }
 
 // Evaluate reflections at each bus, with a different polished facet clocking
@@ -124,7 +142,7 @@ const material = new T.ShaderMaterial({
   `,
 });
 
-function fleet(parent, geometry, count) {
+function fleet(parent, { geometry, shapes }, count, colliders) {
   const clock = new Float32Array(count);
   for (let i = 0; i < count; i++) clock[i] = i * 2.399963;
   geometry.setAttribute("clocking", new T.InstancedBufferAttribute(clock, 1));
@@ -132,17 +150,42 @@ function fleet(parent, geometry, count) {
   mesh.frustumCulled = false;
   mesh.onBeforeRender = (renderer) =>
     renderer.getDrawingBufferSize(material.uniforms.screenSize.value);
-  return mesh;
+  // Standalone transform proxies follow the same matrices as the GPU.
+  const proxies = Array.from({ length: count }, () => {
+    const object = new T.Object3D();
+    object.matrixAutoUpdate = object.matrixWorldAutoUpdate = false;
+    for (const { label, bounds } of shapes) {
+      colliders.push({
+        object,
+        label,
+        center: bounds.getCenter(V()),
+        half: bounds.getSize(V()).multiplyScalar(0.5),
+      });
+    }
+    return object;
+  });
+  return {
+    mesh,
+    place(i, matrix) {
+      mesh.setMatrixAt(i, matrix);
+      proxies[i].matrixWorld.multiplyMatrices(mesh.matrixWorld, matrix);
+    },
+  };
 }
 
 export function swarm(scene) {
+  const colliders = (scene.userData.colliders ??= []);
   const centre = group(scene, 0, 0, -3000);
   const shells = rings.map(([r, tilt], j) => {
     const count = 179 + j * 37;
-    const mesh = fleet(centre, collector(false), count);
-    return { r, tilt, count, mesh };
+    return {
+      r,
+      tilt,
+      count,
+      ...fleet(centre, collector(false), count, colliders),
+    };
   });
-  const close = fleet(scene, collector(true), 1);
+  const close = fleet(scene, collector(true), 1, colliders);
   const body = new T.Object3D(),
     tangent = V(),
     normal = V(),
@@ -152,9 +195,11 @@ export function swarm(scene) {
     body.rotation.set(0.14, -0.18, -0.31 + 0.014 * Math.sin(0.8 * t));
     body.scale.setScalar(1);
     body.updateMatrix();
-    close.setMatrixAt(0, body.matrix);
-    close.instanceMatrix.needsUpdate = true;
-    for (const { r, tilt, mesh, count } of shells) {
+    close.mesh.updateWorldMatrix(true, false);
+    close.place(0, body.matrix);
+    close.mesh.instanceMatrix.needsUpdate = true;
+    for (const { r, tilt, mesh, count, place } of shells) {
+      mesh.updateWorldMatrix(true, false);
       const offset = angle(r, t);
       north
         .set(...orbit(1, tilt, 0))
@@ -173,7 +218,7 @@ export function swarm(scene) {
         body.rotateY(0.063 * Math.sin(seed + f));
         body.scale.setScalar(0.268 + 0.043 * Math.sin(seed * 7.7));
         body.updateMatrix();
-        mesh.setMatrixAt(i, body.matrix);
+        place(i, body.matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
     }

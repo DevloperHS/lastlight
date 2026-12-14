@@ -2,14 +2,16 @@ import { stainless, skinStage } from "./hull";
 import { T, V, put, group, box, alloy, dark, radiator, gold } from "./kit";
 import { weld } from "./fabrication";
 import { satellite, solarBlanket } from "./satellite";
+import { arrayContacts, stageContacts } from "./orbitContacts";
 function stage(p) {
   const o = group(p, -24, 2, -66);
   o.rotation.set(-0.24, 0.17, -0.34);
   const steel = stainless();
   skinStage(o, steel);
+  stageContacts(p.userData.colliders, o);
   const shuttles = Array.from({ length: 3 }, () => {
     const part = group(o);
-    return { part, open: satellite(part) };
+    return { part, open: satellite(part, p.userData.colliders) };
   });
   return (t) => {
     for (let j = 0; j < 3; j++) {
@@ -26,6 +28,7 @@ function stage(p) {
   };
 }
 export function earth(scene) {
+  scene.userData.colliders = [];
   const update = stage(scene);
   const positions = [],
     links = [];
@@ -73,7 +76,7 @@ export function earth(scene) {
   weld(pattern);
   // Transition to a single sheet near the subpixel limit.
   const tmp = new T.Object3D();
-  function row(geometry, material, first, end) {
+  function row(geometry, material, first, end, register = false) {
     const b = put(scene, new T.InstancedMesh(geometry, material, end - first));
     for (let i = first; i < end; i++) {
       tmp.position.copy(positions[i]);
@@ -84,14 +87,16 @@ export function earth(scene) {
       );
       tmp.updateMatrix();
       b.setMatrixAt(i - first, tmp.matrix);
+      if (register) arrayContacts(scene.userData.colliders, tmp.matrix, i < 48);
     }
   }
-  for (const part of pattern.children) row(part.geometry, part.material, 0, 48);
-  row(new T.BoxGeometry(68.5, 6.78, 0.09), sheet, 48, positions.length);
+  for (const part of pattern.children)
+    row(part.geometry, part.material, 0, 48, part === pattern.children[0]);
+  row(new T.BoxGeometry(68.5, 6.78, 0.09), sheet, 48, positions.length, true);
   row(new T.BoxGeometry(3.8, 24, 0.09), ceramic, 48, positions.length);
   const near = group(scene, 33, -10, -132);
   near.rotation.set(-0.22, -0.36, 0.18);
-  satellite(near)(1);
+  satellite(near, scene.userData.colliders)(1);
   links.push(near.position, ...positions.slice(0, 140));
   const line = put(
     scene,

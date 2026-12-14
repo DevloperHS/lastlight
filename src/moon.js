@@ -1,3 +1,4 @@
+import { lunarContacts } from "./lunarContacts";
 import { regolith } from "./regolith";
 import { serviceRover } from "./rover";
 import { plant } from "./plant";
@@ -8,7 +9,15 @@ export function moon(scene) {
   const soil = regolith(scene);
   plant(scene);
   const pulse = buildRail(scene);
+  lunarContacts(scene);
   const pack = group(scene);
+  scene.userData.colliders.push({
+    object: pack,
+    center: new T.Vector3(0, -0.025, 0),
+    half: new T.Vector3(1.5, 0.85, 2),
+    label: "Payload",
+    maxSpeed: 2500,
+  });
   for (let i = 0; i < 6; i++)
     box(pack, i % 2 ? ivory : gold, 0, i * 0.29 - 0.75, 0, 3, 0.25, 4);
   const updateRover = serviceRover(scene, soil);

@@ -308,6 +308,18 @@ export function serviceRover(scene, soil) {
   const rover = group(scene, route, 0, 0);
   const body = chassis();
   rover.add(body);
+  const solid = (object, center, half) =>
+    scene.userData.colliders.push({
+      object,
+      center: new T.Vector3(...center),
+      half: new T.Vector3(...half),
+      label: "Rover",
+      maxSpeed: 5,
+    });
+  solid(body, [0, 0.38, 0], [1.24, 0.78, 2.18]);
+  solid(body, [-0.79, 1.78, 1.47], [0.14, 1.32, 0.14]);
+  solid(body, [-0.79, 3, 1.47], [0.68, 0.23, 0.25]);
+  solid(body, [0.77, 1.63, 1.47], [0.56, 0.55, 0.5]);
   const wheel = wheelTemplate();
   const wheels = [];
   for (const side of [-1, 1])
@@ -316,6 +328,7 @@ export function serviceRover(scene, soil) {
       rover.add(w);
       w.position.set(side * track, 0, i * axle);
       wheels.push(w);
+      solid(w, [0, 0, 0], [0.33, 0.81, 0.81]);
     }
   // Each arm terminates at its actual hub. Follow the six samples independently,
   // and fit chassis attitude to the contact plane rather than one noisy vertex.
